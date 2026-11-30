@@ -1,0 +1,80 @@
+<?php
+
+namespace App\Models;
+
+use App\Models\Traits\BelongsToTenant;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+
+class Asset extends Model
+{
+    use BelongsToTenant;
+
+    protected $primaryKey = 'asset_id';
+
+    protected $fillable = [
+        'tenant_id',
+        'category_id',
+        'asset_code',
+        'asset_name',
+        'acquisition_date',
+        'acquisition_cost',
+        'book_value',
+        'status',
+    ];
+
+    protected $casts = [
+        'acquisition_date' => 'date',
+        'acquisition_cost' => 'decimal:2',
+        'book_value'       => 'decimal:2',
+    ];
+
+    // ─── Relasi ───────────────────────────────────────────────
+
+    public function tenant(): BelongsTo
+    {
+        return $this->belongsTo(Tenant::class, 'tenant_id', 'tenant_id');
+    }
+
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(AssetCategory::class, 'category_id', 'category_id');
+    }
+
+    public function acquisition(): HasOne
+    {
+        return $this->hasOne(Acquisition::class, 'asset_id', 'asset_id');
+    }
+
+    public function depreciations(): HasMany
+    {
+        return $this->hasMany(Depreciation::class, 'asset_id', 'asset_id');
+    }
+
+    public function postAcquisitionCosts(): HasMany
+    {
+        return $this->hasMany(PostAcquisitionCost::class, 'asset_id', 'asset_id');
+    }
+
+    public function impairments(): HasMany
+    {
+        return $this->hasMany(Impairment::class, 'asset_id', 'asset_id');
+    }
+
+    public function disposal(): HasOne
+    {
+        return $this->hasOne(AssetDisposal::class, 'asset_id', 'asset_id');
+    }
+
+    public function salvagePredictions(): HasMany
+    {
+        return $this->hasMany(SalvagePrediction::class, 'asset_id', 'asset_id');
+    }
+
+    public function replacementRecommendations(): HasMany
+    {
+        return $this->hasMany(ReplacementRecommendation::class, 'asset_id', 'asset_id');
+    }
+}

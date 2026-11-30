@@ -4,9 +4,34 @@
 @source '../../storage/framework/views/*.php';
 @source "../**/*.blade.php";
 @source "../**/*.js";
-@source "../**/*.vue";
 
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --color-paper: #fafafa;
+    --color-surface: #ffffff;
+    --color-fog: #f5f5f5;
+    --color-mist: #e5e5e5;
+    --color-slate: #737373;
+    --color-iron: #525252;
+    --color-onyx: #171717;
+    --color-near-black: #0a0a0a;
+
+    --color-electric-violet: #432dd7;
+    --color-bright-indigo: #4f39f6;
+    --color-soft-violet: #a6a5fe;
+    --color-lavender-mist: #d7defd;
+
+    --color-signal-green: #00c950;
+    --color-alert-crimson: #e11d48;
+}
+
+@layer base {
+    body {
+        background-color: #fafafa;
+        color: #171717;
+        font-family: var(--font-sans);
+        -webkit-font-smoothing: antialiased;
+    }
 }
