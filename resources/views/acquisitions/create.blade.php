@@ -24,6 +24,8 @@
             paymentMap: {{ Js::from($paymentAccountMap) }},
             initialCategoryId: '{{ old('category_id', $categories->first()?->category_id ?? '') }}',
             initialCost: '{{ old('acquisition_cost', '') }}',
+            initialResidualValue: '{{ old('residual_value', '0') }}',
+            initialDepreciationMethod: '{{ old('depreciation_method', $categories->first()?->depreciation_method ?? '') }}',
             initialPaymentMethod: '{{ old('payment_method', 'tunai') }}',
             initialAssetName: '{{ old('asset_name', '') }}',
             initialDate: '{{ old('acquisition_date', now()->toDateString()) }}'
@@ -61,11 +63,12 @@
                         <select id="category_id"
                                 name="category_id"
                                 x-model="categoryId"
+                                @change="onCategoryChange()"
                                 required
                                 class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm text-[#171717] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
                             @foreach($categories as $category)
                                 <option value="{{ $category->category_id }}">
-                                    {{ $category->category_name }} ({{ $category->useful_life_years }} thn)
+                                    {{ $category->category_name }} ({{ $category->is_depreciable ? $category->useful_life_years . ' thn' : 'Non-Depreciable' }})
                                 </option>
                             @endforeach
                         </select>
@@ -119,6 +122,60 @@
                                required
                                class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm font-mono tabular-nums text-right text-[#171717] placeholder:text-[#737373] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
                         @error('acquisition_cost')
+                            <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    {{-- Info Non-Depreciable (Tanah) --}}
+                    <div x-show="!isDepreciable" x-cloak class="sm:col-span-2 rounded-md border border-amber-200 bg-amber-50 px-3.5 py-2.5 flex items-center gap-2 text-xs text-amber-800">
+                        <span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span>
+                        <span><strong>Aset Tanah tidak disusutkan</strong> (PSAK 16). Nilai residu otomatis disamakan dengan harga perolehan.</span>
+                    </div>
+
+                    <div>
+                        <label for="depreciation_method" class="block text-xs font-medium text-[#525252] mb-1.5">
+                            Metode Penyusutan
+                        </label>
+                        <select id="depreciation_method"
+                                name="depreciation_method"
+                                x-model="depreciationMethod"
+                                :disabled="!isDepreciable"
+                                class="w-full rounded-md border border-[#e5e5e5] px-3 py-2 text-sm focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40"
+                                :class="isDepreciable ? 'bg-[#ffffff] text-[#171717]' : 'bg-[#f5f5f5] text-[#737373] cursor-not-allowed'">
+                            <option value="" x-show="!isDepreciable">Tidak Disusutkan (Non-Depreciable)</option>
+                            <option value="straight_line">Garis Lurus (Straight-Line)</option>
+                            <option value="declining_balance">Saldo Menurun Ganda (Double Declining)</option>
+                        </select>
+                        @error('depreciation_method')
+                            <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
+                        @enderror
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-medium text-[#525252] mb-1.5">
+                            Umur Manfaat (Tahun)
+                        </label>
+                        <input type="text"
+                               :value="isDepreciable ? (selectedCategory.useful_life_years + ' tahun (' + (selectedCategory.useful_life_years * 12) + ' bulan)') : 'Tidak terbatas (0 tahun)'"
+                               readonly
+                               class="w-full rounded-md border border-[#e5e5e5] bg-[#f5f5f5] px-3 py-2 text-sm font-mono tabular-nums text-[#525252] cursor-not-allowed focus:outline-none">
+                    </div>
+
+                    <div class="sm:col-span-2">
+                        <label for="residual_value" class="block text-xs font-medium text-[#525252] mb-1.5">
+                            Nilai Residu / Estimasi Nilai Sisa (IDR)
+                        </label>
+                        <input id="residual_value"
+                               name="residual_value"
+                               type="number"
+                               step="0.01"
+                               min="0"
+                               x-model="residualValue"
+                               :readonly="!isDepreciable"
+                               placeholder="0"
+                               class="w-full rounded-md border border-[#e5e5e5] px-3 py-2 text-sm font-mono tabular-nums text-right focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40"
+                               :class="isDepreciable ? 'bg-[#ffffff] text-[#171717]' : 'bg-[#f5f5f5] text-[#737373] cursor-not-allowed'">
+                        @error('residual_value')
                             <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
                         @enderror
                     </div>
@@ -297,9 +354,39 @@
                 paymentMap: config.paymentMap,
                 categoryId: config.initialCategoryId,
                 cost: config.initialCost,
+                residualValue: config.initialResidualValue,
+                depreciationMethod: config.initialDepreciationMethod,
                 paymentMethod: config.initialPaymentMethod,
                 assetName: config.initialAssetName,
                 acquisitionDate: config.initialDate,
+
+                init() {
+                    this.$watch('cost', (val) => {
+                        if (!this.isDepreciable) {
+                            this.residualValue = val || 0;
+                        }
+                    });
+                },
+
+                onCategoryChange() {
+                    const cat = this.selectedCategory;
+                    this.depreciationMethod = cat.is_depreciable ? (cat.depreciation_method || 'straight_line') : '';
+                    this.residualValue = cat.is_depreciable ? 0 : (this.cost || 0);
+                },
+
+                get selectedCategory() {
+                    return this.categoryMap[this.categoryId] ?? {
+                        code: '1-2100',
+                        name: 'Aset Tetap',
+                        useful_life_years: 5,
+                        depreciation_method: 'straight_line',
+                        is_depreciable: true
+                    };
+                },
+
+                get isDepreciable() {
+                    return Boolean(this.selectedCategory.is_depreciable);
+                },
 
                 get numericCost() {
                     const val = parseFloat(this.cost);

@@ -22,6 +22,8 @@ class Asset extends Model
         'acquisition_date',
         'acquisition_cost',
         'book_value',
+        'residual_value',
+        'depreciation_method',
         'status',
     ];
 
@@ -29,6 +31,7 @@ class Asset extends Model
         'acquisition_date' => 'date',
         'acquisition_cost' => 'decimal:2',
         'book_value'       => 'decimal:2',
+        'residual_value'   => 'decimal:2',
     ];
 
     // ─── Relasi ───────────────────────────────────────────────

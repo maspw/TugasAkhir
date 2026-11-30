@@ -12,12 +12,7 @@ use Illuminate\Support\Facades\Hash;
 class DatabaseSeeder extends Seeder
 {
     /**
-     * Seed data demo untuk keperluan bimbingan TA.
-     *
-     * Perintah:
-     *   php artisan db:seed
-     * atau fresh + seed sekaligus:
-     *   php artisan migrate:fresh --seed
+     * Seed data master lengkap per tenant (idempotent dengan updateOrCreate).
      */
     public function run(): void
     {
@@ -25,106 +20,134 @@ class DatabaseSeeder extends Seeder
         // 1. TENANT DEMO
         // ─────────────────────────────────────────────────────────
         /** @var Tenant $tenant */
-        $tenant = Tenant::create([
-            'company_name' => 'PT Nusantara Logistik Tbk',
-            'subdomain'    => 'nusantara',
-            'status'       => 'active',
-        ]);
+        $tenant = Tenant::updateOrCreate(
+            ['subdomain' => 'nusantara'],
+            [
+                'company_name' => 'PT Nusantara Logistik Tbk',
+                'status'       => 'active',
+            ]
+        );
 
         // ─────────────────────────────────────────────────────────
         // 2. USER AKUNTAN DEMO
         // ─────────────────────────────────────────────────────────
-        User::withoutGlobalScopes()->create([
-            'tenant_id' => $tenant->tenant_id,
-            'username'  => 'Akuntan Nusantara',
-            'email'     => 'akuntan@nusantara.test',
-            'password'  => Hash::make('password'),
-            'role'      => 'akuntan',
-        ]);
+        User::withoutGlobalScopes()->updateOrCreate(
+            ['email' => 'akuntan@nusantara.test'],
+            [
+                'tenant_id' => $tenant->tenant_id,
+                'username'  => 'Akuntan Nusantara',
+                'password'  => Hash::make('password'),
+                'role'      => 'akuntan',
+            ]
+        );
 
         // ─────────────────────────────────────────────────────────
-        // 3. KATEGORI ASET (3 Standar)
-        // ─────────────────────────────────────────────────────────
-        $categories = [
-            [
-                'tenant_id'          => $tenant->tenant_id,
-                'category_name'      => 'Kendaraan Operasional',
-                'useful_life_years'  => 8,
-                'depreciation_method' => 'straight_line',
-            ],
-            [
-                'tenant_id'          => $tenant->tenant_id,
-                'category_name'      => 'Peralatan IT',
-                'useful_life_years'  => 4,
-                'depreciation_method' => 'straight_line',
-            ],
-            [
-                'tenant_id'          => $tenant->tenant_id,
-                'category_name'      => 'Mesin Produksi',
-                'useful_life_years'  => 10,
-                'depreciation_method' => 'straight_line',
-            ],
-        ];
-
-        AssetCategory::withoutGlobalScopes()->insert($categories);
-
-        // ─────────────────────────────────────────────────────────
-        // 4. CHART OF ACCOUNTS (COA) STANDAR ASET TETAP
+        // 3. CHART OF ACCOUNTS (18 AKUN STANDAR PSAK 16 & PSAK 48)
         // ─────────────────────────────────────────────────────────
         $accounts = [
-            // ── Aset (normal_balance: debit) ──────────────────────
+            ['account_code' => '1-1100', 'account_name' => 'Kas / Bank', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-1200', 'account_name' => 'Piutang Pelepasan Aset', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-2100', 'account_name' => 'Aset Tetap – Peralatan dan Mesin', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-2110', 'account_name' => 'Aset Tetap – Kendaraan Operasional', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-2120', 'account_name' => 'Aset Tetap – Bangunan', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-2130', 'account_name' => 'Aset Tetap – Tanah', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-2190', 'account_name' => 'Akumulasi Penyusutan Aset Tetap', 'account_type' => 'Kontra-Aset', 'normal_balance' => 'kredit'],
+            ['account_code' => '1-2195', 'account_name' => 'Akumulasi Penurunan Nilai Aset Tetap', 'account_type' => 'Kontra-Aset', 'normal_balance' => 'kredit'],
+            ['account_code' => '2-1100', 'account_name' => 'Utang Usaha', 'account_type' => 'Liabilitas Jangka Pendek', 'normal_balance' => 'kredit'],
+            ['account_code' => '2-2100', 'account_name' => 'Pendapatan Hibah Ditangguhkan', 'account_type' => 'Liabilitas', 'normal_balance' => 'kredit'],
+            ['account_code' => '4-1200', 'account_name' => 'Pendapatan Hibah', 'account_type' => 'Pendapatan', 'normal_balance' => 'kredit'],
+            ['account_code' => '4-1300', 'account_name' => 'Pendapatan Sumbangan', 'account_type' => 'Pendapatan', 'normal_balance' => 'kredit'],
+            ['account_code' => '5-1100', 'account_name' => 'Beban Penyusutan Aset Tetap', 'account_type' => 'Beban Operasional', 'normal_balance' => 'debit'],
+            ['account_code' => '5-1200', 'account_name' => 'Beban Pemeliharaan dan Perbaikan Aset', 'account_type' => 'Beban Operasional', 'normal_balance' => 'debit'],
+            ['account_code' => '7-1100', 'account_name' => 'Rugi Penurunan Nilai', 'account_type' => 'Beban Lain-Lain', 'normal_balance' => 'debit'],
+            ['account_code' => '7-1200', 'account_name' => 'Keuntungan Pelepasan Aset Tetap', 'account_type' => 'Pendapatan Lain-Lain', 'normal_balance' => 'kredit'],
+            ['account_code' => '7-1300', 'account_name' => 'Kerugian Pelepasan Aset Tetap', 'account_type' => 'Beban Lain-Lain', 'normal_balance' => 'debit'],
+            ['account_code' => '7-1400', 'account_name' => 'Beban Sumbangan Keluar', 'account_type' => 'Beban Lain-Lain', 'normal_balance' => 'debit'],
+        ];
+
+        foreach ($accounts as $acc) {
+            ChartOfAccount::withoutGlobalScopes()->updateOrCreate(
+                [
+                    'tenant_id'    => $tenant->tenant_id,
+                    'account_code' => $acc['account_code'],
+                ],
+                $acc
+            );
+        }
+
+        // ─────────────────────────────────────────────────────────
+        // 4. KATEGORI ASET (5 KATEGORI MULTI-METODE)
+        // ─────────────────────────────────────────────────────────
+        // Sinkronisasi nama kategori lama jika ada sebelum updateOrCreate
+        AssetCategory::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->tenant_id)
+            ->where('category_name', 'Mesin Produksi')
+            ->update(['category_name' => 'Peralatan dan Mesin']);
+
+        $categories = [
             [
-                'tenant_id'      => $tenant->tenant_id,
-                'account_code'   => '1-1100',
-                'account_name'   => 'Kas & Bank',
-                'account_type'   => 'Asset',
-                'normal_balance' => 'debit',
+                'category_code'       => 'TNH',
+                'category_name'       => 'Tanah',
+                'useful_life_years'   => 0,
+                'depreciation_method' => null,
+                'is_depreciable'      => false,
+                'asset_account_code'  => '1-2130',
             ],
             [
-                'tenant_id'      => $tenant->tenant_id,
-                'account_code'   => '1-2100',
-                'account_name'   => 'Aset Tetap - Kendaraan',
-                'account_type'   => 'Asset',
-                'normal_balance' => 'debit',
+                'category_code'       => 'BNG',
+                'category_name'       => 'Bangunan',
+                'useful_life_years'   => 20,
+                'depreciation_method' => 'straight_line',
+                'is_depreciable'      => true,
+                'asset_account_code'  => '1-2120',
             ],
             [
-                'tenant_id'      => $tenant->tenant_id,
-                'account_code'   => '1-2200',
-                'account_name'   => 'Aset Tetap - Peralatan IT',
-                'account_type'   => 'Asset',
-                'normal_balance' => 'debit',
+                'category_code'       => 'MSN',
+                'category_name'       => 'Peralatan dan Mesin',
+                'useful_life_years'   => 5,
+                'depreciation_method' => 'straight_line',
+                'is_depreciable'      => true,
+                'asset_account_code'  => '1-2100',
             ],
             [
-                'tenant_id'      => $tenant->tenant_id,
-                'account_code'   => '1-2300',
-                'account_name'   => 'Aset Tetap - Mesin',
-                'account_type'   => 'Asset',
-                'normal_balance' => 'debit',
+                'category_code'       => 'IT',
+                'category_name'       => 'Peralatan IT',
+                'useful_life_years'   => 4,
+                'depreciation_method' => 'declining_balance',
+                'is_depreciable'      => true,
+                'asset_account_code'  => '1-2100',
             ],
-            // ── Liabilitas (normal_balance: kredit) ───────────────
             [
-                'tenant_id'      => $tenant->tenant_id,
-                'account_code'   => '2-1100',
-                'account_name'   => 'Utang Usaha / Pembelian Aset',
-                'account_type'   => 'Liability',
-                'normal_balance' => 'kredit',
-            ],
-            // ── Pendapatan (normal_balance: kredit) ───────────────
-            [
-                'tenant_id'      => $tenant->tenant_id,
-                'account_code'   => '4-9100',
-                'account_name'   => 'Pendapatan Hibah Aset',
-                'account_type'   => 'Revenue',
-                'normal_balance' => 'kredit',
+                'category_code'       => 'KND',
+                'category_name'       => 'Kendaraan Operasional',
+                'useful_life_years'   => 8,
+                'depreciation_method' => 'declining_balance',
+                'is_depreciable'      => true,
+                'asset_account_code'  => '1-2110',
             ],
         ];
 
-        ChartOfAccount::withoutGlobalScopes()->insert($accounts);
+        foreach ($categories as $cat) {
+            $existing = AssetCategory::withoutGlobalScopes()
+                ->where('tenant_id', $tenant->tenant_id)
+                ->where(function ($q) use ($cat) {
+                    $q->where('category_code', $cat['category_code'])
+                      ->orWhere('category_name', $cat['category_name']);
+                })
+                ->first();
 
-        $this->command->info('✅ Seeder berhasil! Data demo:');
-        $this->command->info("   Tenant  : PT Nusantara Logistik Tbk (subdomain: nusantara)");
-        $this->command->info("   Login   : akuntan@nusantara.test / password");
-        $this->command->info("   Kategori: 3 (Kendaraan, Peralatan IT, Mesin)");
-        $this->command->info("   COA     : 6 akun standar aset tetap");
+            if ($existing) {
+                $existing->update($cat);
+            } else {
+                AssetCategory::withoutGlobalScopes()->create(array_merge($cat, [
+                    'tenant_id' => $tenant->tenant_id,
+                ]));
+            }
+        }
+
+        $this->command->info('✅ Seeder Master Data Lengkap berhasil:');
+        $this->command->info("   Tenant   : PT Nusantara Logistik Tbk (nusantara)");
+        $this->command->info("   COA      : 18 akun standar PSAK 16 & PSAK 48");
+        $this->command->info("   Kategori : 5 kategori multi-metode (TNH, BNG, MSN, IT, KND)");
     }
 }

@@ -36,21 +36,18 @@ class AcquisitionController extends Controller
         $categories = AssetCategory::orderBy('category_name')->get();
         $accounts = ChartOfAccount::orderBy('account_code')->get()->keyBy('account_code');
 
-        // Mapping kategori -> kode akun aset tetap untuk Live Journal Preview (Alpine.js)
+        // Mapping kategori -> kode akun aset tetap & metadata penyusutan untuk Alpine.js
         $categoryAccountMap = $categories->mapWithKeys(function (AssetCategory $cat) use ($accounts) {
-            $name = strtolower($cat->category_name);
-            $code = match (true) {
-                str_contains($name, 'kendaraan') => '1-2100',
-                str_contains($name, 'it') || str_contains($name, 'komputer') || str_contains($name, 'peralatan') => '1-2200',
-                str_contains($name, 'mesin') => '1-2300',
-                default => '1-2100',
-            };
+            $code = $cat->asset_account_code ?: '1-2100';
             $acc = $accounts->get($code);
 
             return [
                 $cat->category_id => [
-                    'code' => $acc?->account_code ?? $code,
-                    'name' => $acc?->account_name ?? 'Aset Tetap',
+                    'code'                => $acc?->account_code ?? $code,
+                    'name'                => $acc?->account_name ?? 'Aset Tetap',
+                    'useful_life_years'   => (int) $cat->useful_life_years,
+                    'depreciation_method' => $cat->depreciation_method,
+                    'is_depreciable'      => (bool) $cat->is_depreciable,
                 ],
             ];
         });
@@ -58,15 +55,15 @@ class AcquisitionController extends Controller
         $paymentAccountMap = [
             'tunai' => [
                 'code' => $accounts->get('1-1100')?->account_code ?? '1-1100',
-                'name' => $accounts->get('1-1100')?->account_name ?? 'Kas & Bank',
+                'name' => $accounts->get('1-1100')?->account_name ?? 'Kas / Bank',
             ],
             'kredit' => [
                 'code' => $accounts->get('2-1100')?->account_code ?? '2-1100',
-                'name' => $accounts->get('2-1100')?->account_name ?? 'Utang Usaha / Pembelian Aset',
+                'name' => $accounts->get('2-1100')?->account_name ?? 'Utang Usaha',
             ],
             'hibah' => [
-                'code' => $accounts->get('4-9100')?->account_code ?? '4-9100',
-                'name' => $accounts->get('4-9100')?->account_name ?? 'Pendapatan Hibah Aset',
+                'code' => $accounts->get('4-1200')?->account_code ?? '4-1200',
+                'name' => $accounts->get('4-1200')?->account_name ?? 'Pendapatan Hibah',
             ],
         ];
 

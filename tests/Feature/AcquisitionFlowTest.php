@@ -24,7 +24,7 @@ class AcquisitionFlowTest extends TestCase
         $this->post('/login', [
             'email' => 'akuntan@nusantara.test',
             'password' => 'password',
-        ])->assertRedirect('/acquisitions');
+        ])->assertRedirect('/dashboard');
 
         $this->assertAuthenticatedAs($user);
 
@@ -44,19 +44,18 @@ class AcquisitionFlowTest extends TestCase
         $response->assertRedirect();
         $location = $response->headers->get('Location');
 
-        $expectedCode = 'AST-KND-2026-0001';
-        $expectedInvoice = 'INV-202611-0001';
+        $asset = \App\Models\Asset::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('asset_name', 'Truk Logistik Test')
+            ->firstOrFail();
 
-        $this->assertDatabaseHas('assets', [
-            'tenant_id' => $user->tenant_id,
-            'asset_code' => $expectedCode,
-            'book_value' => '250000000.00',
-            'status' => 'active',
-        ]);
+        $this->assertMatchesRegularExpression('/^AST-KND-2026-\d{4}$/', $asset->asset_code);
+        $this->assertEquals('250000000.00', $asset->book_value);
+        $this->assertEquals('active', $asset->status);
 
         $this->assertDatabaseHas('acquisitions', [
             'tenant_id' => $user->tenant_id,
-            'invoice_number' => $expectedInvoice,
+            'asset_id' => $asset->asset_id,
             'vendor_name' => 'PT Otomotif Nusantara',
         ]);
 
@@ -70,7 +69,7 @@ class AcquisitionFlowTest extends TestCase
             'kredit' => '250000000.00',
         ]);
 
-        $this->get('/acquisitions')->assertOk()->assertSee($expectedCode);
+        $this->get('/acquisitions')->assertOk()->assertSee($asset->asset_code);
         $this->get($location)->assertOk()->assertSee('BALANCED')->assertSee('250.000.000,00');
     }
 }

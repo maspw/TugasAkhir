@@ -15,9 +15,17 @@ class AssetCategory extends Model
 
     protected $fillable = [
         'tenant_id',
+        'category_code',
         'category_name',
         'useful_life_years',
         'depreciation_method',
+        'is_depreciable',
+        'asset_account_code',
+    ];
+
+    protected $casts = [
+        'useful_life_years' => 'integer',
+        'is_depreciable'    => 'boolean',
     ];
 
     // ─── Relasi ───────────────────────────────────────────────

@@ -1,0 +1,171 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Asset;
+use App\Models\AssetCategory;
+use App\Models\ChartOfAccount;
+use App\Models\User;
+use App\Services\DepreciationService;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Tests\TestCase;
+
+class DepreciationFlowTest extends TestCase
+{
+    use DatabaseTransactions;
+
+    public function test_multi_method_depreciation_excludes_land_and_posts_to_1_2190(): void
+    {
+        $user = User::withoutGlobalScopes()->where('email', 'akuntan@nusantara.test')->firstOrFail();
+        $this->actingAs($user);
+
+        // 1. Tanah (non-depreciable) -> tidak boleh muncul di preview/posting penyusutan
+        $landCategory = AssetCategory::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('category_code', 'TNH')
+            ->firstOrFail();
+
+        $this->post('/acquisitions', [
+            'asset_name'       => 'Tanah Gudang Cikarang',
+            'category_id'      => $landCategory->category_id,
+            'acquisition_date' => '2026-11-30',
+            'acquisition_cost' => '500000000',
+            'vendor_name'      => 'PT Kawasan Industri',
+            'payment_method'   => 'tunai',
+        ])->assertRedirect();
+
+        // 2. Peralatan IT (declining_balance, 4 thn -> rate 50% -> 48jt * 50% / 12 = 2.000.000/bln)
+        $itCategory = AssetCategory::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('category_code', 'IT')
+            ->firstOrFail();
+
+        $this->post('/acquisitions', [
+            'asset_name'       => 'Server Rack Dell PowerEdge',
+            'category_id'      => $itCategory->category_id,
+            'acquisition_date' => '2026-11-30',
+            'acquisition_cost' => '48000000',
+            'residual_value'   => '0',
+            'vendor_name'      => 'PT Tech Indonesia',
+            'payment_method'   => 'tunai',
+        ])->assertRedirect();
+
+        // 3. Peralatan dan Mesin (straight_line, 5 thn = 60 bln -> 60jt / 60 = 1.000.000/bln)
+        $msnCategory = AssetCategory::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('category_code', 'MSN')
+            ->firstOrFail();
+
+        $this->post('/acquisitions', [
+            'asset_name'       => 'Mesin Conveyor Sortir',
+            'category_id'      => $msnCategory->category_id,
+            'acquisition_date' => '2026-11-30',
+            'acquisition_cost' => '60000000',
+            'residual_value'   => '0',
+            'vendor_name'      => 'PT Mesin Industri',
+            'payment_method'   => 'kredit',
+        ])->assertRedirect();
+
+        $itAsset = Asset::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('asset_name', 'Server Rack Dell PowerEdge')
+            ->firstOrFail();
+
+        $msnAsset = Asset::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('asset_name', 'Mesin Conveyor Sortir')
+            ->firstOrFail();
+
+        $preview = app(DepreciationService::class)->previewBatch($user->tenant_id, '2026-12');
+        $expectedBatchTotal = number_format($preview['total_depreciation'], 2, '.', '');
+
+        // Preview periode 2026-12: Tanah tidak muncul, badge metode tampil
+        $this->get('/depreciations/create?period=2026-12')
+            ->assertOk()
+            ->assertDontSee('Tanah Gudang Cikarang')
+            ->assertSee('Server Rack Dell PowerEdge')
+            ->assertSee('Saldo Menurun Ganda (Tarif 50%)')
+            ->assertSee('Mesin Conveyor Sortir')
+            ->assertSee('Garis Lurus')
+            ->assertSee('BALANCED');
+
+        // Post batch penyusutan 2026-12
+        $postResponse = $this->post('/depreciations', ['period' => '2026-12']);
+        $postResponse->assertRedirect();
+
+        $expenseAcc = ChartOfAccount::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('account_code', '5-1100')
+            ->firstOrFail();
+
+        $accumAcc = ChartOfAccount::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('account_code', '1-2190')
+            ->firstOrFail();
+
+        $this->assertDatabaseHas('journal_details', [
+            'account_id' => $expenseAcc->account_id,
+            'debit'      => $expectedBatchTotal,
+            'kredit'     => '0.00',
+        ]);
+
+        $this->assertDatabaseHas('journal_details', [
+            'account_id' => $accumAcc->account_id,
+            'debit'      => '0.00',
+            'kredit'     => $expectedBatchTotal,
+        ]);
+
+        // Cek hasil per metode
+        $itAsset->refresh();
+        $this->assertEquals('46000000.00', $itAsset->book_value);
+
+        $msnAsset->refresh();
+        $this->assertEquals('59000000.00', $msnAsset->book_value);
+
+        // Anti double-posting pada periode yang sama
+        $this->get('/depreciations/create?period=2026-12')
+            ->assertOk()
+            ->assertSee('PERIODE SUDAH DIPOSTING');
+
+        $this->post('/depreciations', ['period' => '2026-12'])
+            ->assertSessionHasErrors('system');
+    }
+
+    public function test_floor_guard_stops_at_residual_value_and_marks_fully_depreciated(): void
+    {
+        $user = User::withoutGlobalScopes()->where('email', 'akuntan@nusantara.test')->firstOrFail();
+        $this->actingAs($user);
+
+        $itCategory = AssetCategory::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('category_code', 'IT')
+            ->firstOrFail();
+
+        // Book value 5.150.000, residual_value 5.000.000 -> monthly DDB = 214.583,33 -> dibatasi floor guard 150.000
+        $asset = Asset::withoutGlobalScopes()->create([
+            'tenant_id'           => $user->tenant_id,
+            'category_id'         => $itCategory->category_id,
+            'asset_code'          => 'AST-IT-2026-9999',
+            'asset_name'          => 'Laptop Akhir Masa Manfaat',
+            'acquisition_date'    => '2022-12-01',
+            'acquisition_cost'    => '48000000.00',
+            'book_value'          => '5150000.00',
+            'residual_value'      => '5000000.00',
+            'depreciation_method' => 'declining_balance',
+            'status'              => 'active',
+        ]);
+
+        $this->post('/depreciations', ['period' => '2026-12'])->assertRedirect();
+
+        $asset->refresh();
+        $this->assertEquals('5000000.00', $asset->book_value);
+        $this->assertEquals('fully_depreciated', $asset->status);
+
+        $this->assertDatabaseHas('depreciations', [
+            'asset_id'                 => $asset->asset_id,
+            'period'                   => '2026-12',
+            'depreciation_amount'      => '150000.00',
+            'accumulated_depreciation' => '43000000.00',
+        ]);
+    }
+}

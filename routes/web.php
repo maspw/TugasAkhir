@@ -1,13 +1,19 @@
 <?php
 
 use App\Http\Controllers\AcquisitionController;
+use App\Http\Controllers\AssetCategoryController;
+use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\ChartOfAccountController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DepreciationController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     return Auth::check()
-        ? redirect()->route('acquisitions.index')
+        ? redirect()->route('dashboard')
         : redirect()->route('login');
 });
 
@@ -19,6 +25,32 @@ Route::middleware('guest')->group(function () {
 Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
+    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::prefix('master')->name('master.')->group(function () {
+        Route::resource('categories', AssetCategoryController::class)
+            ->only(['index', 'store', 'update'])
+            ->parameters(['categories' => 'category']);
+
+        Route::resource('coa', ChartOfAccountController::class)
+            ->only(['index', 'store', 'update'])
+            ->parameters(['coa' => 'coa']);
+
+        Route::resource('users', UserController::class)
+            ->only(['index', 'store', 'update'])
+            ->parameters(['users' => 'user']);
+    });
+
+    Route::resource('assets', AssetController::class)
+        ->only(['index', 'show']);
+
     Route::resource('acquisitions', AcquisitionController::class)
         ->only(['index', 'create', 'store', 'show']);
+
+    Route::get('depreciations', [DepreciationController::class, 'index'])->name('depreciations.index');
+    Route::get('depreciations/create', [DepreciationController::class, 'create'])->name('depreciations.create');
+    Route::post('depreciations', [DepreciationController::class, 'store'])->name('depreciations.store');
+    Route::get('depreciations/{journal}', [DepreciationController::class, 'show'])
+        ->whereNumber('journal')
+        ->name('depreciations.show');
 });

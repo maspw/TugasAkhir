@@ -18,9 +18,9 @@ class AcquisitionService
      * Mapping metode pembayaran ke kode akun COA kredit.
      */
     private const PAYMENT_ACCOUNT_MAP = [
-        'tunai'  => '1-1100', // Kas & Bank
-        'kredit' => '2-1100', // Utang Usaha / Pembelian Aset
-        'hibah'  => '4-9100', // Pendapatan Hibah Aset
+        'tunai'  => '1-1100', // Kas / Bank
+        'kredit' => '2-1100', // Utang Usaha
+        'hibah'  => '4-1200', // Pendapatan Hibah
     ];
 
     /**
@@ -41,14 +41,24 @@ class AcquisitionService
             // 1. Generate kode aset otomatis per tenant & simpan record baru ke tabel `assets`
             $assetCode = $this->generateAssetCode($tenantId, $category, $data['acquisition_date']);
 
+            $isDepreciable = (bool) $category->is_depreciable;
+            $residualValue = $isDepreciable
+                ? round((float) ($data['residual_value'] ?? 0), 2)
+                : $cost;
+            $depreciationMethod = $isDepreciable
+                ? ($data['depreciation_method'] ?? $category->depreciation_method)
+                : null;
+
             $asset = Asset::create([
-                'category_id'      => $category->category_id,
-                'asset_code'       => $assetCode,
-                'asset_name'       => trim($data['asset_name']),
-                'acquisition_date' => $data['acquisition_date'],
-                'acquisition_cost' => $cost,
-                'book_value'       => $cost,
-                'status'           => 'active',
+                'category_id'         => $category->category_id,
+                'asset_code'          => $assetCode,
+                'asset_name'          => trim($data['asset_name']),
+                'acquisition_date'    => $data['acquisition_date'],
+                'acquisition_cost'    => $cost,
+                'book_value'          => $cost,
+                'residual_value'      => $residualValue,
+                'depreciation_method' => $depreciationMethod,
+                'status'              => 'active',
             ]);
 
             // 2. Generate nomor referensi jurnal unik (JRN-ACQ-YYYYMM-XXXX) & simpan header
@@ -112,21 +122,14 @@ class AcquisitionService
     }
 
     /**
-     * Resolve akun COA Aset Tetap berdasarkan kategori aset.
+     * Resolve akun COA Aset Tetap berdasarkan `asset_account_code` pada kategori aset.
      */
     public function resolveAssetAccount(AssetCategory $category): ChartOfAccount
     {
-        $name = strtolower($category->category_name);
-
-        $accountCode = match (true) {
-            str_contains($name, 'kendaraan') => '1-2100',
-            str_contains($name, 'it') || str_contains($name, 'komputer') || str_contains($name, 'peralatan') => '1-2200',
-            str_contains($name, 'mesin') => '1-2300',
-            default => '1-2100',
-        };
+        $accountCode = $category->asset_account_code ?: '1-2100';
 
         $account = ChartOfAccount::where('account_code', $accountCode)->first()
-            ?? ChartOfAccount::where('account_code', 'like', '1-2%')->orderBy('account_code')->first();
+            ?? ChartOfAccount::where('account_code', 'like', '1-21%')->orderBy('account_code')->first();
 
         if (! $account) {
             throw new RuntimeException("Akun COA Aset Tetap ({$accountCode}) tidak ditemukan untuk tenant ini.");
@@ -161,14 +164,9 @@ class AcquisitionService
     public function generateAssetCode(int $tenantId, AssetCategory $category, string $acquisitionDate): string
     {
         $year = Carbon::parse($acquisitionDate)->format('Y');
-        $name = strtolower($category->category_name);
-
-        $prefix = match (true) {
-            str_contains($name, 'kendaraan') => 'KND',
-            str_contains($name, 'it') || str_contains($name, 'komputer') => 'IT',
-            str_contains($name, 'mesin') => 'MSN',
-            default => strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $category->category_name), 0, 3)) ?: 'AST',
-        };
+        $prefix = $category->category_code ?: (
+            strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $category->category_name), 0, 3)) ?: 'AST'
+        );
 
         $sequence = Asset::where('tenant_id', $tenantId)
             ->whereYear('acquisition_date', $year)

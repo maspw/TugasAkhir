@@ -25,6 +25,8 @@ class StoreAcquisitionRequest extends FormRequest
             ],
             'acquisition_date' => ['required', 'date'],
             'acquisition_cost' => ['required', 'numeric', 'gt:0'],
+            'residual_value' => ['nullable', 'numeric', 'min:0', 'lte:acquisition_cost'],
+            'depreciation_method' => ['nullable', Rule::in(['straight_line', 'declining_balance'])],
             'vendor_name' => ['required', 'string', 'max:255'],
             'payment_method' => ['required', Rule::in(['tunai', 'kredit', 'hibah'])],
         ];
