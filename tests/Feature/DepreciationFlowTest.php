@@ -19,6 +19,10 @@ class DepreciationFlowTest extends TestCase
         $user = User::withoutGlobalScopes()->where('email', 'akuntan@nusantara.test')->firstOrFail();
         $this->actingAs($user);
 
+        // Ikuti batas tutup buku tenant agar test tidak bergantung pada riwayat penyusutan yang sudah terposting.
+        $period = app(DepreciationService::class)->minimumPeriod($user->tenant_id);
+        $nextPeriod = \Carbon\Carbon::createFromFormat('Y-m', $period)->addMonthNoOverflow()->format('Y-m');
+
         // 1. Tanah (non-depreciable) -> tidak boleh muncul di preview/posting penyusutan
         $landCategory = AssetCategory::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
@@ -76,11 +80,11 @@ class DepreciationFlowTest extends TestCase
             ->where('asset_name', 'Mesin Conveyor Sortir')
             ->firstOrFail();
 
-        $preview = app(DepreciationService::class)->previewBatch($user->tenant_id, '2026-12');
+        $preview = app(DepreciationService::class)->previewBatch($user->tenant_id, $period);
         $expectedBatchTotal = number_format($preview['total_depreciation'], 2, '.', '');
 
-        // Preview periode 2026-12: Tanah tidak muncul, badge metode tampil
-        $this->get('/depreciations/create?period=2026-12')
+        // Preview periode minimum: Tanah tidak muncul, badge metode tampil
+        $this->get('/depreciations/create?period=' . $period)
             ->assertOk()
             ->assertDontSee('Tanah Gudang Cikarang')
             ->assertSee('Server Rack Dell PowerEdge')
@@ -89,8 +93,8 @@ class DepreciationFlowTest extends TestCase
             ->assertSee('Garis Lurus')
             ->assertSee('BALANCED');
 
-        // Post batch penyusutan 2026-12
-        $postResponse = $this->post('/depreciations', ['period' => '2026-12']);
+        // Post batch penyusutan pada periode minimum
+        $postResponse = $this->post('/depreciations', ['period' => $period]);
         $postResponse->assertRedirect();
 
         $expenseAcc = ChartOfAccount::withoutGlobalScopes()
@@ -122,15 +126,15 @@ class DepreciationFlowTest extends TestCase
         $msnAsset->refresh();
         $this->assertEquals('59000000.00', $msnAsset->book_value);
 
-        // Kunci periode sekuensial: setelah 2026-12 terposting, minimum bergeser ke 2027-01
-        $this->get('/depreciations/create?period=2026-12')
+        // Kunci periode sekuensial: setelah periode terposting, minimum bergeser satu bulan
+        $this->get('/depreciations/create?period=' . $period)
             ->assertOk()
             ->assertSee('Periode minimum yang dapat diproses:')
-            ->assertSee('2027-01')
+            ->assertSee($nextPeriod)
             ->assertSessionHas('warning');
 
         // Backend menolak periode yang mundur dari batas tutup buku
-        $this->post('/depreciations', ['period' => '2026-12'])
+        $this->post('/depreciations', ['period' => $period])
             ->assertSessionHasErrors('period');
     }
 
@@ -138,6 +142,8 @@ class DepreciationFlowTest extends TestCase
     {
         $user = User::withoutGlobalScopes()->where('email', 'akuntan@nusantara.test')->firstOrFail();
         $this->actingAs($user);
+
+        $period = app(DepreciationService::class)->minimumPeriod($user->tenant_id);
 
         $itCategory = AssetCategory::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
@@ -158,7 +164,7 @@ class DepreciationFlowTest extends TestCase
             'status'              => 'active',
         ]);
 
-        $this->post('/depreciations', ['period' => '2026-12'])->assertRedirect();
+        $this->post('/depreciations', ['period' => $period])->assertRedirect();
 
         $asset->refresh();
         $this->assertEquals('5000000.00', $asset->book_value);
@@ -166,7 +172,7 @@ class DepreciationFlowTest extends TestCase
 
         $this->assertDatabaseHas('depreciations', [
             'asset_id'                 => $asset->asset_id,
-            'period'                   => '2026-12',
+            'period'                   => $period,
             'depreciation_amount'      => '150000.00',
             'accumulated_depreciation' => '43000000.00',
         ]);
