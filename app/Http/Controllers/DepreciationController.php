@@ -9,6 +9,7 @@ use App\Models\JournalHeader;
 use App\Services\DepreciationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Throwable;
 
@@ -52,13 +53,22 @@ class DepreciationController extends Controller
 
     public function create(Request $request): View
     {
-        $period = $request->query('period', now()->format('Y-m'));
+        $tenantId = auth()->user()->tenant_id;
+        $minPeriod = $this->depreciationService->minimumPeriod($tenantId);
 
-        if (! preg_match('/^\d{4}-\d{2}$/', $period)) {
-            $period = now()->format('Y-m');
+        $period = $request->query('period');
+
+        if (! is_string($period) || ! preg_match('/^\d{4}-\d{2}$/', $period)) {
+            $period = $minPeriod;
+        } elseif ($period < $minPeriod) {
+            session()->flash(
+                'warning',
+                "Periode {$period} berada sebelum batas tutup buku. Periode disesuaikan otomatis ke {$minPeriod} (berurutan sesuai siklus tutup buku bulanan)."
+            );
+
+            $period = $minPeriod;
         }
 
-        $tenantId = auth()->user()->tenant_id;
         $preview = $this->depreciationService->previewBatch($tenantId, $period);
 
         $expenseAccount = ChartOfAccount::where('account_code', '5-1100')->first();
@@ -66,6 +76,7 @@ class DepreciationController extends Controller
 
         return view('depreciations.create', compact(
             'period',
+            'minPeriod',
             'preview',
             'expenseAccount',
             'accumulatedAccount'
@@ -83,6 +94,8 @@ class DepreciationController extends Controller
             return redirect()
                 ->route('depreciations.show', $journal->journal_id)
                 ->with('success', 'Jurnal penyusutan periode ' . $request->validated('period') . ' berhasil diposting.');
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (Throwable $e) {
             return back()
                 ->withInput()

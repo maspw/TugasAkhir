@@ -10,12 +10,39 @@ use App\Models\JournalHeader;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class DepreciationService
 {
     private const EXPENSE_ACCOUNT_CODE = '5-1100';     // Beban Penyusutan Aset Tetap (Debit)
     private const ACCUMULATED_ACCOUNT_CODE = '1-2190'; // Akumulasi Penyusutan Aset Tetap (Kredit)
+
+    /**
+     * Batas periode penyusutan paling awal yang boleh diproses (kontrol tutup buku).
+     * - Ada riwayat: 1 bulan setelah periode terakhir yang terposting.
+     * - Belum ada riwayat: bulan perolehan aset paling awal, atau bulan berjalan jika belum ada aset.
+     */
+    public function minimumPeriod(int $tenantId): string
+    {
+        $lastPeriod = Depreciation::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->max('period');
+
+        if ($lastPeriod) {
+            return Carbon::createFromFormat('Y-m', $lastPeriod)
+                ->addMonthNoOverflow()
+                ->format('Y-m');
+        }
+
+        $firstAcquisition = Asset::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->min('acquisition_date');
+
+        return $firstAcquisition
+            ? Carbon::parse($firstAcquisition)->format('Y-m')
+            : now()->format('Y-m');
+    }
 
     /**
      * Preview kalkulasi penyusutan Multi-Metode (Straight-Line Prospektif & Saldo Menurun Ganda)
@@ -61,6 +88,12 @@ class DepreciationService
      */
     public function postBatch(int $tenantId, string $period): JournalHeader
     {
+        if ($period < $this->minimumPeriod($tenantId)) {
+            throw ValidationException::withMessages([
+                'period' => 'Periode penyusutan tidak boleh mundur dari periode tutup buku terakhir atau sebelum tanggal perolehan aset.',
+            ]);
+        }
+
         return DB::transaction(function () use ($tenantId, $period) {
             $assets = Asset::withoutGlobalScopes()
                 ->with(['category', 'depreciations' => function ($q) {

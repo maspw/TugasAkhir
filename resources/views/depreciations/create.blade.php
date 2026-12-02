@@ -19,6 +19,18 @@
         </a>
     </div>
 
+    @if (session('warning'))
+        <div class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 mb-6">
+            <p class="text-sm font-medium text-amber-800">{{ session('warning') }}</p>
+        </div>
+    @endif
+
+    @error('period')
+        <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 mb-6">
+            <p class="text-sm font-medium text-rose-800">{{ $message }}</p>
+        </div>
+    @enderror
+
     {{-- Period Selector Card --}}
     <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-5 mb-6">
         <form method="GET" action="{{ route('depreciations.create') }}" class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -30,9 +42,14 @@
                     <input id="period"
                            name="period"
                            type="month"
+                           min="{{ $minPeriod }}"
                            value="{{ $period }}"
                            onchange="this.form.submit()"
                            class="rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm font-mono tabular-nums text-[#171717] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
+                    <p class="mt-1.5 text-xs text-[#737373] max-w-xs">
+                        Periode minimum yang dapat diproses: <span class="font-mono font-medium text-[#525252]">{{ $minPeriod }}</span>
+                        (berurutan sesuai siklus tutup buku bulanan).
+                    </p>
                 </div>
                 <button type="submit"
                         class="rounded-md border border-[#e5e5e5] bg-[#ffffff] hover:bg-[#f5f5f5] px-4 py-2 text-sm font-medium text-[#171717] transition-colors cursor-pointer">
