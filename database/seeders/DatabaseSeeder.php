@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Models\AssetCategory;
 use App\Models\ChartOfAccount;
+use App\Models\JournalDetail;
 use App\Models\Tenant;
 use App\Models\User;
 use Illuminate\Database\Seeder;
@@ -42,7 +43,7 @@ class DatabaseSeeder extends Seeder
         );
 
         // ─────────────────────────────────────────────────────────
-        // 3. CHART OF ACCOUNTS (18 AKUN STANDAR PSAK 16 & PSAK 48)
+        // 3. CHART OF ACCOUNTS (17 AKUN STANDAR — IDENTIK TABEL 2.2)
         // ─────────────────────────────────────────────────────────
         $accounts = [
             ['account_code' => '1-1100', 'account_name' => 'Kas / Bank', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
@@ -50,7 +51,6 @@ class DatabaseSeeder extends Seeder
             ['account_code' => '1-2100', 'account_name' => 'Aset Tetap – Peralatan dan Mesin', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2110', 'account_name' => 'Aset Tetap – Kendaraan Operasional', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2120', 'account_name' => 'Aset Tetap – Bangunan', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
-            ['account_code' => '1-2130', 'account_name' => 'Aset Tetap – Tanah', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2190', 'account_name' => 'Akumulasi Penyusutan Aset Tetap', 'account_type' => 'Kontra-Aset', 'normal_balance' => 'kredit'],
             ['account_code' => '1-2195', 'account_name' => 'Akumulasi Penurunan Nilai Aset Tetap', 'account_type' => 'Kontra-Aset', 'normal_balance' => 'kredit'],
             ['account_code' => '2-1100', 'account_name' => 'Utang Usaha', 'account_type' => 'Liabilitas Jangka Pendek', 'normal_balance' => 'kredit'],
@@ -73,6 +73,23 @@ class DatabaseSeeder extends Seeder
                 ],
                 $acc
             );
+        }
+
+        // Hapus akun 1-2130 (Tanah) yang tidak lagi termasuk 17 akun Tabel 2.2.
+        // Akun yang sudah direferensikan jurnal posted tetap dipertahankan demi integritas.
+        $legacyTanah = ChartOfAccount::withoutGlobalScopes()
+            ->where('tenant_id', $tenant->tenant_id)
+            ->where('account_code', '1-2130')
+            ->first();
+
+        if ($legacyTanah) {
+            $isReferenced = JournalDetail::withoutGlobalScopes()
+                ->where('account_id', $legacyTanah->account_id)
+                ->exists();
+
+            if (! $isReferenced) {
+                $legacyTanah->delete();
+            }
         }
 
         // ─────────────────────────────────────────────────────────
@@ -147,7 +164,7 @@ class DatabaseSeeder extends Seeder
 
         $this->command->info('✅ Seeder Master Data Lengkap berhasil:');
         $this->command->info("   Tenant   : PT Nusantara Logistik Tbk (nusantara)");
-        $this->command->info("   COA      : 18 akun standar PSAK 16 & PSAK 48");
+        $this->command->info("   COA      : 17 akun standar (identik Tabel 2.2)");
         $this->command->info("   Kategori : 5 kategori multi-metode (TNH, BNG, MSN, IT, KND)");
     }
 }

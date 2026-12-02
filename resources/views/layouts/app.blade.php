@@ -11,6 +11,7 @@
     <style>
         [x-cloak] { display: none !important; }
     </style>
+    @stack('styles')
 </head>
 <body class="min-h-screen bg-[#fafafa] text-[#171717] antialiased">
     @php
@@ -176,6 +177,28 @@
                                     <span>Penurunan Nilai (PSAK 48)</span>
                                     <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f5f5f5] border border-[#e5e5e5]">F3</span>
                                 </span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <p class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">
+                            Laporan Akuntansi
+                        </p>
+                        <ul class="space-y-0.5">
+                            <li>
+                                <a href="{{ route('reports.asset-card') }}"
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('reports.asset-card*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
+                                    <span class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                        </svg>
+                                        Kartu Aset Tetap
+                                    </span>
+                                    @if(request()->routeIs('reports.asset-card*'))
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#432dd7]"></span>
+                                    @endif
+                                </a>
                             </li>
                         </ul>
                     </div>

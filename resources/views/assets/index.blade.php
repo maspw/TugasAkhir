@@ -113,9 +113,9 @@
                             </span>
                         </td>
                         <td class="px-4 text-center whitespace-nowrap">
-                            <a href="{{ route('assets.show', $asset->asset_id) }}"
+                            <a href="{{ route('reports.asset-card', ['asset_id' => $asset->asset_id]) }}"
                                class="text-[12px] font-medium text-[#432dd7] hover:underline underline-offset-2">
-                                Kartu Aset
+                                Detail Kartu Aset
                             </a>
                         </td>
                     </tr>

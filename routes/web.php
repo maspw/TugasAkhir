@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChartOfAccountController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationController;
+use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -53,4 +54,9 @@ Route::middleware('auth')->group(function () {
     Route::get('depreciations/{journal}', [DepreciationController::class, 'show'])
         ->whereNumber('journal')
         ->name('depreciations.show');
+
+    Route::prefix('reports')->name('reports.')->group(function () {
+        Route::get('asset-card', [ReportController::class, 'assetCard'])->name('asset-card');
+        Route::get('asset-card/export', [ReportController::class, 'exportAssetCardCsv'])->name('asset-card.export');
+    });
 });
