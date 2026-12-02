@@ -20,29 +20,50 @@ class PostAcquisitionCostController extends Controller
 
     public function index(Request $request): View
     {
-        $assetFilter = $request->query('asset_id');
-        $typeFilter = $request->query('cost_type');
-        $search = trim((string) $request->query('q'));
+        $assetFilter = $request->input('asset_id');
+        $typeFilter = $request->input('cost_type');
+        $search = trim((string) $request->input('search'));
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
 
-        $records = PostAcquisitionCost::with([
-                'asset:asset_id,asset_code,asset_name',
-                'journal:journal_id,no_ref',
-                'creator:user_id,username,role',
-            ])
-            ->when($assetFilter, fn ($q) => $q->where('asset_id', $assetFilter))
-            ->when(in_array($typeFilter, ['opex', 'capex'], true), fn ($q) => $q->where('cost_type', $typeFilter))
-            ->when($search !== '', fn ($q) => $q->where('description', 'like', "%{$search}%"))
+        $applyFilters = static function ($query) use ($request, $search): void {
+            $query
+                ->when($request->filled('asset_id'), fn ($q) => $q->where('asset_id', $request->input('asset_id')))
+                ->when($request->filled('cost_type'), fn ($q) => $q->where('cost_type', $request->input('cost_type')))
+                ->when($search !== '', fn ($q) => $q->where('description', 'like', '%' . $search . '%'))
+                ->when($request->filled('start_date'), fn ($q) => $q->whereDate('transaction_date', '>=', $request->input('start_date')))
+                ->when($request->filled('end_date'), fn ($q) => $q->whereDate('transaction_date', '<=', $request->input('end_date')));
+        };
+
+        $recordsQuery = PostAcquisitionCost::with([
+            'asset:asset_id,asset_code,asset_name',
+            'journal:journal_id,no_ref',
+            'creator:user_id,username,role',
+        ]);
+
+        $applyFilters($recordsQuery);
+
+        $records = $recordsQuery
             ->orderByDesc('transaction_date')
             ->orderByDesc('post_acquisition_id')
             ->paginate(15)
             ->withQueryString();
 
-        $stats = PostAcquisitionCost::selectRaw("
+        $statsQuery = PostAcquisitionCost::query();
+        $applyFilters($statsQuery);
+
+        $stats = $statsQuery->selectRaw("
                 COUNT(*) AS total_count,
                 COALESCE(SUM(CASE WHEN cost_type = 'opex' THEN amount ELSE 0 END), 0) AS total_opex,
                 COALESCE(SUM(CASE WHEN cost_type = 'capex' THEN amount ELSE 0 END), 0) AS total_capex
             ")
             ->first();
+
+        $hasFilters = $request->filled('asset_id')
+            || $request->filled('cost_type')
+            || $search !== ''
+            || $request->filled('start_date')
+            || $request->filled('end_date');
 
         $assets = Asset::orderBy('asset_code')
             ->get(['asset_id', 'asset_code', 'asset_name']);
@@ -56,6 +77,9 @@ class PostAcquisitionCostController extends Controller
             'assetFilter',
             'typeFilter',
             'search',
+            'startDate',
+            'endDate',
+            'hasFilters',
             'canManage'
         ));
     }

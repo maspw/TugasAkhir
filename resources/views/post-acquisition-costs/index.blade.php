@@ -58,8 +58,8 @@
 
     {{-- Filter --}}
     <form method="GET" action="{{ route('post-acquisition-costs.index') }}"
-          class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-4 flex flex-col gap-2 lg:flex-row lg:items-end">
-        <div class="flex-1 min-w-0">
+          class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 lg:flex lg:flex-row lg:flex-wrap lg:items-end">
+        <div class="min-w-0 sm:col-span-2 lg:flex-[2] lg:min-w-[220px]">
             <label for="asset_id" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">Aset</label>
             <select id="asset_id" name="asset_id"
                     class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
@@ -72,28 +72,40 @@
             </select>
         </div>
 
-        <div class="w-full lg:w-48">
+        <div class="min-w-0 lg:flex-1 lg:min-w-[130px]">
             <label for="cost_type" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">Jenis</label>
             <select id="cost_type" name="cost_type"
                     class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
-                <option value="">Semua</option>
+                <option value="">Semua Jenis</option>
                 <option value="opex" {{ $typeFilter === 'opex' ? 'selected' : '' }}>OpEx</option>
                 <option value="capex" {{ $typeFilter === 'capex' ? 'selected' : '' }}>CapEx</option>
             </select>
         </div>
 
-        <div class="flex-1 min-w-0">
-            <label for="q" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">Cari Deskripsi</label>
-            <input id="q" name="q" type="text" value="{{ $search }}" placeholder="Ganti oli, overhaul mesin..."
+        <div class="min-w-0 lg:flex-1 lg:min-w-[150px]">
+            <label for="start_date" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">Dari Tanggal</label>
+            <input id="start_date" name="start_date" type="date" value="{{ $startDate }}"
+                   class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] font-mono tabular-nums text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+        </div>
+
+        <div class="min-w-0 lg:flex-1 lg:min-w-[150px]">
+            <label for="end_date" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">Sampai Tanggal</label>
+            <input id="end_date" name="end_date" type="date" value="{{ $endDate }}"
+                   class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] font-mono tabular-nums text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+        </div>
+
+        <div class="min-w-0 sm:col-span-2 lg:flex-1 lg:min-w-[180px]">
+            <label for="search" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">Cari Deskripsi</label>
+            <input id="search" name="search" type="text" value="{{ $search }}" placeholder="Ganti oli, overhaul mesin..."
                    class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] placeholder:text-[#737373] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex items-center gap-2 sm:col-span-2 lg:shrink-0 lg:justify-end">
             <button type="submit"
                     class="inline-flex items-center h-9 px-4 rounded-md bg-[#432dd7] text-[13px] font-medium text-white hover:bg-[#4f39f6] transition-colors">
                 Cari
             </button>
-            @if ($assetFilter || $typeFilter || $search !== '')
+            @if ($hasFilters)
                 <a href="{{ route('post-acquisition-costs.index') }}"
                    class="inline-flex items-center h-9 px-3 rounded-md border border-[#e5e5e5] bg-[#ffffff] text-[13px] text-[#737373] hover:bg-[#f5f5f5]">
                     Reset
@@ -174,10 +186,17 @@
                     @empty
                         <tr>
                             <td colspan="8" class="px-5 py-12 text-center">
-                                <p class="text-sm font-medium text-[#171717]">Belum ada riwayat pemeliharaan</p>
-                                <p class="mt-1 text-[13px] text-[#737373]">
-                                    Catat pengeluaran pasca-perolehan untuk membentuk jurnal umum otomatis.
-                                </p>
+                                @if ($hasFilters)
+                                    <p class="text-sm font-medium text-[#171717]">Tidak ada transaksi yang cocok dengan filter</p>
+                                    <p class="mt-1 text-[13px] text-[#737373]">
+                                        Coba ubah aset, jenis, rentang tanggal, atau kata kunci deskripsi.
+                                    </p>
+                                @else
+                                    <p class="text-sm font-medium text-[#171717]">Belum ada riwayat pemeliharaan</p>
+                                    <p class="mt-1 text-[13px] text-[#737373]">
+                                        Catat pengeluaran pasca-perolehan untuk membentuk jurnal umum otomatis.
+                                    </p>
+                                @endif
                             </td>
                         </tr>
                     @endforelse
