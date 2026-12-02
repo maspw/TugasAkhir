@@ -16,6 +16,7 @@ class PostAcquisitionCost extends Model
         'tenant_id',
         'asset_id',
         'journal_id',
+        'transaction_date',
         'created_by_user_id',
         'cost_type',
         'description',
@@ -23,8 +24,17 @@ class PostAcquisitionCost extends Model
     ];
 
     protected $casts = [
-        'amount' => 'decimal:2',
+        'transaction_date' => 'date',
+        'amount'           => 'decimal:2',
     ];
+
+    /**
+     * Helper sesuai Class Diagram: true jika pengeluaran dikapitalisasi (CapEx).
+     */
+    public function isCapitalExpenditure(): bool
+    {
+        return $this->cost_type === 'capex';
+    }
 
     // ─── Relasi ───────────────────────────────────────────────
 
@@ -41,6 +51,11 @@ class PostAcquisitionCost extends Model
     public function journal(): BelongsTo
     {
         return $this->belongsTo(JournalHeader::class, 'journal_id', 'journal_id');
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by_user_id', 'user_id');
     }
 
     public function createdBy(): BelongsTo

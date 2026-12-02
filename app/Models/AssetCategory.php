@@ -39,4 +39,12 @@ class AssetCategory extends Model
     {
         return $this->hasMany(Asset::class, 'category_id', 'category_id');
     }
+
+    /**
+     * Akun COA Aset Tetap untuk kategori ini (mis. 1-2100 Peralatan dan Mesin).
+     */
+    public function assetAccount(): BelongsTo
+    {
+        return $this->belongsTo(ChartOfAccount::class, 'asset_account_code', 'account_code');
+    }
 }
