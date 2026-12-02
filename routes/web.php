@@ -7,6 +7,7 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChartOfAccountController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationController;
+use App\Http\Controllers\PostAcquisitionCostController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Auth;
@@ -47,6 +48,20 @@ Route::middleware('auth')->group(function () {
 
     Route::resource('acquisitions', AcquisitionController::class)
         ->only(['index', 'create', 'store', 'show']);
+
+    // Catat pengeluaran pasca-perolehan: staf aset, teknisi, admin.
+    // Pimpinan (manajer) bersifat read-only (index & detail).
+    Route::middleware('role:admin,akuntan,teknisi')->group(function () {
+        Route::get('post-acquisition-costs/create', [PostAcquisitionCostController::class, 'create'])
+            ->name('post-acquisition-costs.create');
+        Route::post('post-acquisition-costs', [PostAcquisitionCostController::class, 'store'])
+            ->name('post-acquisition-costs.store');
+    });
+
+    Route::resource('post-acquisition-costs', PostAcquisitionCostController::class)
+        ->only(['index', 'show'])
+        ->parameters(['post-acquisition-costs' => 'post_acquisition_cost'])
+        ->middleware('role:admin,akuntan,manajer,teknisi');
 
     Route::get('depreciations', [DepreciationController::class, 'index'])->name('depreciations.index');
     Route::get('depreciations/create', [DepreciationController::class, 'create'])->name('depreciations.create');

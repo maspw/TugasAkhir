@@ -122,13 +122,16 @@ class DepreciationFlowTest extends TestCase
         $msnAsset->refresh();
         $this->assertEquals('59000000.00', $msnAsset->book_value);
 
-        // Anti double-posting pada periode yang sama
+        // Kunci periode sekuensial: setelah 2026-12 terposting, minimum bergeser ke 2027-01
         $this->get('/depreciations/create?period=2026-12')
             ->assertOk()
-            ->assertSee('PERIODE SUDAH DIPOSTING');
+            ->assertSee('Periode minimum yang dapat diproses:')
+            ->assertSee('2027-01')
+            ->assertSessionHas('warning');
 
+        // Backend menolak periode yang mundur dari batas tutup buku
         $this->post('/depreciations', ['period' => '2026-12'])
-            ->assertSessionHasErrors('system');
+            ->assertSessionHasErrors('period');
     }
 
     public function test_floor_guard_stops_at_residual_value_and_marks_fully_depreciated(): void
