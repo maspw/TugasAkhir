@@ -74,9 +74,15 @@
         {{-- Demo Account Helper --}}
         <div class="mt-4 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-4 py-3 text-xs text-[#525252]">
             <p class="font-medium text-[#171717] mb-1">Akun Demo Bimbingan (PT Nusantara Logistik Tbk):</p>
-            <div class="flex items-center justify-between font-mono text-[11px] text-[#737373]">
-                <span>akuntan@nusantara.test</span>
-                <span>password</span>
+            <div class="space-y-1 font-mono text-[11px] text-[#737373]">
+                <div class="flex items-center justify-between">
+                    <span>admin@nusantara.test</span>
+                    <span>password</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <span>akuntan@nusantara.test</span>
+                    <span>password</span>
+                </div>
             </div>
         </div>
     </div>

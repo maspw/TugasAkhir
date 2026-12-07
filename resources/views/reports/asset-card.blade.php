@@ -57,11 +57,24 @@
             <p class="mt-1 text-[13px] text-[#737373]">
                 Riwayat mutasi aset: perolehan, kapitalisasi, penyusutan, penurunan nilai (PSAK 48), dan pelepasan.
             </p>
+            @if ($startDate || $endDate)
+                <p class="mt-1 hidden print:block text-[12px] text-[#525252]">
+                    Periode laporan:
+                    {{ $startDate ? \Carbon\Carbon::parse($startDate)->locale('id')->translatedFormat('d F Y') : 'Awal' }}
+                    s/d
+                    {{ $endDate ? \Carbon\Carbon::parse($endDate)->locale('id')->translatedFormat('d F Y') : 'Akhir' }}
+                </p>
+            @endif
         </div>
 
         @if ($asset)
             <div class="flex flex-wrap items-center gap-2 no-print">
-                <a href="{{ route('reports.asset-card.export', ['asset_id' => $asset->asset_id]) }}"
+                <a href="{{ route('reports.asset-card.export', array_filter([
+                        'asset_id'    => $asset->asset_id,
+                        'category_id' => $categoryFilter,
+                        'start_date'  => $startDate,
+                        'end_date'    => $endDate,
+                    ])) }}"
                    class="inline-flex items-center h-9 px-4 rounded-md border border-[#e5e5e5] bg-[#ffffff] text-[13px] font-medium text-[#171717] hover:bg-[#f5f5f5] transition-colors">
                     <svg class="w-4 h-4 mr-1.5 text-[#737373]" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
@@ -83,32 +96,86 @@
 
     {{-- Bar Pencarian Aset --}}
     <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-4 no-print">
-        <form method="GET" action="{{ route('reports.asset-card') }}" class="flex flex-col gap-2 sm:flex-row sm:items-end">
-            <div class="flex-1">
-                <label for="asset_id" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">
-                    Pilih Aset Tetap
+        @if ($errors->any())
+            <div class="mb-3 rounded-md border border-[#fecdd3] bg-[#fff1f2] px-3 py-2 text-[12px] text-[#e11d48]">
+                {{ $errors->first() }}
+            </div>
+        @endif
+
+        <form method="GET" action="{{ route('reports.asset-card') }}"
+              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+            <div class="lg:col-span-2">
+                <label for="category_id" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">
+                    Kategori
                 </label>
-                <select id="asset_id" name="asset_id"
+                <select id="category_id" name="category_id"
+                        onchange="this.form.submit()"
                         class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
-                    @foreach ($assets as $option)
-                        <option value="{{ $option->asset_id }}" {{ (string) $asset?->asset_id === (string) $option->asset_id ? 'selected' : '' }}>
-                            [{{ $option->asset_code }}] - {{ $option->asset_name }}
+                    <option value="">Semua Kategori</option>
+                    @foreach ($categories as $category)
+                        <option value="{{ $category->category_id }}" {{ (string) $categoryFilter === (string) $category->category_id ? 'selected' : '' }}>
+                            [{{ $category->category_code }}] {{ $category->category_name }}
                         </option>
                     @endforeach
                 </select>
             </div>
 
-            <button type="submit"
-                    class="inline-flex items-center justify-center h-9 px-5 rounded-md bg-[#432dd7] text-[13px] font-medium text-white hover:bg-[#4f39f6] transition-colors shrink-0">
-                Cari
-            </button>
+            <div class="lg:col-span-4">
+                <label for="asset_id" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">
+                    Aset Tetap
+                </label>
+                <select id="asset_id" name="asset_id"
+                        class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                    @forelse ($assets as $option)
+                        <option value="{{ $option->asset_id }}" {{ (string) $asset?->asset_id === (string) $option->asset_id ? 'selected' : '' }}>
+                            [{{ $option->asset_code }}] - {{ $option->asset_name }}
+                        </option>
+                    @empty
+                        <option value="">Tidak ada aset pada kategori ini</option>
+                    @endforelse
+                </select>
+            </div>
+
+            <div class="lg:col-span-2">
+                <label for="start_date" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">
+                    Dari Tanggal
+                </label>
+                <input type="date" id="start_date" name="start_date" value="{{ $startDate }}"
+                       class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+            </div>
+
+            <div class="lg:col-span-2">
+                <label for="end_date" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373] mb-1.5">
+                    Sampai Tanggal
+                </label>
+                <input type="date" id="end_date" name="end_date" value="{{ $endDate }}" min="{{ $startDate }}"
+                       class="w-full h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+            </div>
+
+            <div class="flex items-center gap-2 lg:col-span-2">
+                <button type="submit"
+                        class="inline-flex flex-1 items-center justify-center h-9 px-5 rounded-md bg-[#432dd7] text-[13px] font-medium text-white hover:bg-[#4f39f6] transition-colors shrink-0">
+                    Cari
+                </button>
+                @if ($categoryFilter || $startDate || $endDate)
+                    <a href="{{ route('reports.asset-card') }}"
+                       class="inline-flex items-center justify-center h-9 px-4 rounded-md border border-[#e5e5e5] bg-[#ffffff] text-[13px] font-medium text-[#171717] hover:bg-[#f5f5f5] transition-colors shrink-0">
+                        Reset
+                    </a>
+                @endif
+            </div>
         </form>
     </div>
 
     @if (! $asset)
         <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] px-6 py-16 text-center">
-            <p class="text-sm font-medium text-[#171717]">Belum ada aset tetap terdaftar.</p>
-            <p class="mt-1 text-[13px] text-[#737373]">Catat perolehan aset terlebih dahulu untuk menampilkan Kartu Aset Tetap.</p>
+            @if ($categoryFilter)
+                <p class="text-sm font-medium text-[#171717]">Tidak ada aset tetap pada kategori yang dipilih.</p>
+                <p class="mt-1 text-[13px] text-[#737373]">Pilih kategori lain atau reset filter untuk melihat seluruh aset.</p>
+            @else
+                <p class="text-sm font-medium text-[#171717]">Belum ada aset tetap terdaftar.</p>
+                <p class="mt-1 text-[13px] text-[#737373]">Catat perolehan aset terlebih dahulu untuk menampilkan Kartu Aset Tetap.</p>
+            @endif
         </div>
     @else
         {{-- Card 1 — Header & Identitas Aset (Tabel 2.11) --}}
@@ -190,6 +257,40 @@
                 <p class="text-[12px] text-[#737373]">Mutasi kronologis aset beserta saldo akumulasi dan nilai buku netto.</p>
             </div>
 
+            @if ($startDate && $opening)
+                <div class="px-5 py-3 border-b border-[#e5e5e5] bg-[#f5f7ff]">
+                    <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#432dd7]">
+                        Saldo Awal per {{ \Carbon\Carbon::parse($startDate)->locale('id')->translatedFormat('d F Y') }}
+                    </p>
+                    <div class="mt-2 grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div>
+                            <p class="text-[11px] text-[#737373]">Harga Perolehan</p>
+                            <p class="text-[13px] font-mono font-semibold tabular-nums text-[#171717]">
+                                Rp {{ number_format($opening['acquisition_cost'], 0, ',', '.') }}
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-[#737373]">Akumulasi Penyusutan</p>
+                            <p class="text-[13px] font-mono font-semibold tabular-nums text-[#171717]">
+                                Rp {{ number_format($opening['accumulated_depreciation'], 0, ',', '.') }}
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-[#737373]">Akumulasi Impairment</p>
+                            <p class="text-[13px] font-mono font-semibold tabular-nums {{ $opening['accumulated_impairment'] > 0 ? 'text-[#e11d48]' : 'text-[#171717]' }}">
+                                Rp {{ number_format($opening['accumulated_impairment'], 0, ',', '.') }}
+                            </p>
+                        </div>
+                        <div>
+                            <p class="text-[11px] text-[#737373]">Nilai Buku</p>
+                            <p class="text-[13px] font-mono font-bold tabular-nums text-[#171717]">
+                                Rp {{ number_format($opening['net_book_value'], 0, ',', '.') }}
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            @endif
+
             <div class="overflow-x-auto">
                 <table class="w-full text-[13px]">
                     <thead class="bg-[#f5f5f5] border-b border-[#e5e5e5]">
@@ -223,27 +324,31 @@
                         @empty
                             <tr>
                                 <td colspan="6" class="px-5 py-10 text-center text-[13px] text-[#737373]">
-                                    Belum ada riwayat mutasi untuk aset ini.
+                                    {{ ($startDate || $endDate)
+                                        ? 'Tidak ada mutasi pada rentang tanggal yang dipilih.'
+                                        : 'Belum ada riwayat mutasi untuk aset ini.' }}
                                 </td>
                             </tr>
                         @endforelse
                     </tbody>
-                    <tfoot class="bg-[#f5f5f5] border-t border-[#e5e5e5]">
-                        <tr class="h-[46px]">
-                            <td colspan="3" class="px-4 text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
-                                Saldo Akhir
-                            </td>
-                            <td class="px-4 text-right font-mono font-semibold tabular-nums text-[#171717] whitespace-nowrap">
-                                Rp {{ number_format($summary['accumulated_depreciation'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 text-right font-mono font-semibold tabular-nums text-[#e11d48] whitespace-nowrap">
-                                Rp {{ number_format($summary['accumulated_impairment'], 0, ',', '.') }}
-                            </td>
-                            <td class="px-4 text-right font-mono font-bold tabular-nums text-[#171717] whitespace-nowrap">
-                                Rp {{ number_format($summary['net_book_value'], 0, ',', '.') }}
-                            </td>
-                        </tr>
-                    </tfoot>
+                    @if (count($rows) > 0 || $startDate)
+                        <tfoot class="bg-[#f5f5f5] border-t border-[#e5e5e5]">
+                            <tr class="h-[46px]">
+                                <td colspan="3" class="px-4 text-[11px] font-semibold uppercase tracking-wider text-[#737373]">
+                                    {{ ($startDate || $endDate) ? 'Saldo Akhir s/d Tanggal Filter' : 'Saldo Akhir' }}
+                                </td>
+                                <td class="px-4 text-right font-mono font-semibold tabular-nums text-[#171717] whitespace-nowrap">
+                                    Rp {{ number_format($summary['accumulated_depreciation'], 0, ',', '.') }}
+                                </td>
+                                <td class="px-4 text-right font-mono font-semibold tabular-nums text-[#e11d48] whitespace-nowrap">
+                                    Rp {{ number_format($summary['accumulated_impairment'], 0, ',', '.') }}
+                                </td>
+                                <td class="px-4 text-right font-mono font-bold tabular-nums text-[#171717] whitespace-nowrap">
+                                    Rp {{ number_format($summary['net_book_value'], 0, ',', '.') }}
+                                </td>
+                            </tr>
+                        </tfoot>
+                    @endif
                 </table>
             </div>
         </div>

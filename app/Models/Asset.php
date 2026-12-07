@@ -17,6 +17,7 @@ class Asset extends Model
     protected $fillable = [
         'tenant_id',
         'category_id',
+        'acquisition_item_id',
         'asset_code',
         'asset_name',
         'acquisition_date',
@@ -46,9 +47,9 @@ class Asset extends Model
         return $this->belongsTo(AssetCategory::class, 'category_id', 'category_id');
     }
 
-    public function acquisition(): HasOne
+    public function acquisitionItem(): BelongsTo
     {
-        return $this->hasOne(Acquisition::class, 'asset_id', 'asset_id');
+        return $this->belongsTo(AcquisitionItem::class, 'acquisition_item_id', 'acquisition_item_id');
     }
 
     public function depreciations(): HasMany

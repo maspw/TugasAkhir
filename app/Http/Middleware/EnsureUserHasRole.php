@@ -10,13 +10,16 @@ class EnsureUserHasRole
 {
     /**
      * Batasi akses route berdasarkan role pengguna aktif.
-     * Penggunaan: ->middleware('role:admin,akuntan,teknisi')
+     * Penggunaan: ->middleware('role:admin,staff_aset,teknisi')
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
         $user = $request->user();
 
-        abort_unless($user && in_array($user->role, $roles, true), 403);
+        abort_unless(
+            $user && $user->is_active && in_array($user->role, $roles, true),
+            403
+        );
 
         return $next($request);
     }

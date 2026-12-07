@@ -30,15 +30,27 @@ class DatabaseSeeder extends Seeder
         );
 
         // ─────────────────────────────────────────────────────────
-        // 2. USER AKUNTAN DEMO
+        // 2. USER DEMO: ADMIN & STAFF ASET
         // ─────────────────────────────────────────────────────────
+        User::withoutGlobalScopes()->updateOrCreate(
+            ['email' => 'admin@nusantara.test'],
+            [
+                'tenant_id' => $tenant->tenant_id,
+                'username'  => 'Admin Nusantara',
+                'password'  => Hash::make('password'),
+                'role'      => 'admin',
+                'is_active' => true,
+            ]
+        );
+
         User::withoutGlobalScopes()->updateOrCreate(
             ['email' => 'akuntan@nusantara.test'],
             [
                 'tenant_id' => $tenant->tenant_id,
                 'username'  => 'Akuntan Nusantara',
                 'password'  => Hash::make('password'),
-                'role'      => 'akuntan',
+                'role'      => 'staff_aset',
+                'is_active' => true,
             ]
         );
 
@@ -48,6 +60,7 @@ class DatabaseSeeder extends Seeder
         $accounts = [
             ['account_code' => '1-1100', 'account_name' => 'Kas / Bank', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-1200', 'account_name' => 'Piutang Pelepasan Aset', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-1400', 'account_name' => 'Perlengkapan & Bahan Habis Pakai', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2100', 'account_name' => 'Aset Tetap – Peralatan dan Mesin', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2110', 'account_name' => 'Aset Tetap – Kendaraan Operasional', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2120', 'account_name' => 'Aset Tetap – Bangunan', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
@@ -164,7 +177,7 @@ class DatabaseSeeder extends Seeder
 
         $this->command->info('✅ Seeder Master Data Lengkap berhasil:');
         $this->command->info("   Tenant   : PT Nusantara Logistik Tbk (nusantara)");
-        $this->command->info("   COA      : 17 akun standar (identik Tabel 2.2)");
+        $this->command->info("   COA      : 18 akun standar (17 Tabel 2.2 + akun perlengkapan 1-1400)");
         $this->command->info("   Kategori : 5 kategori multi-metode (TNH, BNG, MSN, IT, KND)");
     }
 }

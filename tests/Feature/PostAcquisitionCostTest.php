@@ -37,7 +37,7 @@ class PostAcquisitionCostTest extends TestCase
             'username'  => 'Akuntan Uji',
             'email'     => 'akuntan-' . Str::random(6) . '@uji.test',
             'password'  => 'password',
-            'role'      => 'akuntan',
+            'role'      => 'staff_aset',
         ]);
 
         $this->teknisi = User::withoutGlobalScopes()->create([
@@ -53,7 +53,7 @@ class PostAcquisitionCostTest extends TestCase
             'username'  => 'Pimpinan Uji',
             'email'     => 'manajer-' . Str::random(6) . '@uji.test',
             'password'  => 'password',
-            'role'      => 'manajer',
+            'role'      => 'pimpinan',
         ]);
 
         foreach ([

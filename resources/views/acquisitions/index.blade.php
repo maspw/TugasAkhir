@@ -4,6 +4,20 @@
 @section('breadcrumb', 'Perolehan Aset Tetap')
 
 @section('content')
+    @php
+        $sourceLabels = [
+            'cash'   => 'Tunai / Bank',
+            'credit' => 'Kredit / Utang',
+            'grant'  => 'Hibah',
+            'gift'   => 'Sumbangan',
+        ];
+        $statusLabels = [
+            'paid'           => ['label' => 'Lunas', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+            'unpaid'         => ['label' => 'Belum Lunas', 'class' => 'bg-rose-50 text-[#e11d48] border-rose-200'],
+            'not_applicable' => ['label' => 'N/A', 'class' => 'bg-[#f5f5f5] text-[#525252] border-[#e5e5e5]'],
+        ];
+    @endphp
+
     {{-- Page Header --}}
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
         <div>
@@ -22,36 +36,37 @@
         </a>
     </div>
 
-    {{-- Clean Summary Strip (No gradients) --}}
+    {{-- Summary Strip --}}
     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
         <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-4">
-            <p class="text-xs font-medium text-[#737373]">Total Transaksi Perolehan</p>
+            <p class="text-xs font-medium text-[#737373]">Total Dokumen Perolehan</p>
             <p class="mt-1 text-[24px] font-mono font-semibold tabular-nums text-[#171717]">
                 {{ number_format($totalCount, 0, ',', '.') }}
-                <span class="text-xs font-sans font-normal text-[#737373]">unit tercatat</span>
+                <span class="text-xs font-sans font-normal text-[#737373]">dokumen faktur</span>
             </p>
         </div>
 
         <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-4">
-            <p class="text-xs font-medium text-[#737373]">Akumulasi Nilai Perolehan Aset</p>
+            <p class="text-xs font-medium text-[#737373]">Akumulasi Nilai Perolehan</p>
             <p class="mt-1 text-[24px] font-mono font-semibold tabular-nums text-[#171717]">
-                Rp {{ number_format((float) $totalValue, 2, ',', '.') }}
+                Rp {{ number_format($totalValue, 2, ',', '.') }}
             </p>
         </div>
     </div>
 
-    {{-- High-Density Financial Data Table --}}
+    {{-- Document Table --}}
     <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-[#f5f5f5] border-b border-[#e5e5e5] h-[40px]">
-                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Kode Aset</th>
-                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Nama Aset</th>
-                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Kategori</th>
-                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Vendor &amp; No. Faktur</th>
-                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Metode Bayar</th>
-                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-right">Harga Perolehan</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">No. Faktur</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Vendor / Pemberi</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Tanggal</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Sumber</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-center">Item</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-right">Total</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Status</th>
                         <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Bukti Jurnal</th>
                     </tr>
                 </thead>
@@ -59,37 +74,33 @@
                     @forelse($acquisitions as $acq)
                         <tr class="h-[44px] hover:bg-[#fafafa] transition-colors">
                             <td class="px-4 py-2.5 font-mono text-xs font-medium tabular-nums text-[#171717] whitespace-nowrap">
-                                {{ $acq->asset->asset_code }}
+                                {{ $acq->invoice_no ?: '—' }}
                             </td>
                             <td class="px-4 py-2.5">
-                                <div class="font-medium text-[#171717]">{{ $acq->asset->asset_name }}</div>
-                                <div class="text-xs text-[#737373] font-mono tabular-nums">
-                                    {{ $acq->asset->acquisition_date?->format('d/m/Y') }}
-                                </div>
+                                <div class="font-medium text-[#171717]">{{ $acq->vendor_name }}</div>
+                                @if($acq->reference_document_no)
+                                    <div class="text-xs font-mono text-[#737373]">Ref: {{ $acq->reference_document_no }}</div>
+                                @endif
                             </td>
-                            <td class="px-4 py-2.5 text-[#525252] whitespace-nowrap">
-                                {{ $acq->asset->category?->category_name ?? '-' }}
-                            </td>
-                            <td class="px-4 py-2.5">
-                                <div class="text-[#171717]">{{ $acq->vendor_name }}</div>
-                                <div class="text-xs font-mono text-[#737373]">
-                                    {{ $acq->invoice_number ?: 'Tanpa No. Faktur' }}
-                                </div>
+                            <td class="px-4 py-2.5 text-[#525252] whitespace-nowrap font-mono tabular-nums">
+                                {{ $acq->acquisition_date?->format('d/m/Y') }}
                             </td>
                             <td class="px-4 py-2.5 whitespace-nowrap">
-                                @php
-                                    $methodLabels = [
-                                        'tunai' => 'Tunai / Bank',
-                                        'kredit' => 'Kredit / Utang',
-                                        'hibah' => 'Hibah Aset',
-                                    ];
-                                @endphp
                                 <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-[#f5f5f5] text-[#525252] border border-[#e5e5e5]">
-                                    {{ $methodLabels[$acq->payment_method] ?? ucfirst($acq->payment_method) }}
+                                    {{ $sourceLabels[$acq->source_type] ?? ucfirst($acq->source_type) }}
                                 </span>
                             </td>
+                            <td class="px-4 py-2.5 text-center font-mono tabular-nums text-[#171717]">
+                                {{ $acq->items_count }}
+                            </td>
                             <td class="px-4 py-2.5 font-mono tabular-nums text-right font-medium text-[#171717] whitespace-nowrap">
-                                Rp {{ number_format((float) $acq->asset->acquisition_cost, 2, ',', '.') }}
+                                Rp {{ number_format((float) $acq->total_amount, 2, ',', '.') }}
+                            </td>
+                            <td class="px-4 py-2.5 whitespace-nowrap">
+                                @php $status = $statusLabels[$acq->payment_status] ?? $statusLabels['not_applicable']; @endphp
+                                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border {{ $status['class'] }}">
+                                    {{ $status['label'] }}
+                                </span>
                             </td>
                             <td class="px-4 py-2.5 whitespace-nowrap">
                                 <a href="{{ route('acquisitions.show', $acq->acquisition_id) }}"
@@ -103,10 +114,10 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="px-4 py-12 text-center">
-                                <p class="text-sm font-medium text-[#171717]">Belum ada transaksi perolehan aset</p>
+                            <td colspan="8" class="px-4 py-12 text-center">
+                                <p class="text-sm font-medium text-[#171717]">Belum ada dokumen perolehan aset</p>
                                 <p class="mt-1 text-xs text-[#737373]">
-                                    Klik tombol <strong>Catat Perolehan Baru</strong> untuk merekam aset dan membentuk jurnal umum otomatis.
+                                    Klik tombol <strong>Catat Perolehan Baru</strong> untuk merekam item dan membentuk jurnal umum otomatis.
                                 </p>
                             </td>
                         </tr>

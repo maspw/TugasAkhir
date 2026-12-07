@@ -136,9 +136,9 @@
                             $isCapex = $record->isCapitalExpenditure();
                             $roleLabel = match ($record->creator?->role) {
                                 'admin' => 'Admin',
-                                'akuntan' => 'Staff Aset',
+                                'staff_aset' => 'Staff Aset',
                                 'teknisi' => 'Teknisi',
-                                'manajer' => 'Pimpinan',
+                                'pimpinan' => 'Pimpinan',
                                 default => ucfirst((string) ($record->creator?->role ?? '—')),
                             };
                         @endphp

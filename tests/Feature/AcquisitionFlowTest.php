@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Models\Acquisition;
+use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -33,43 +35,60 @@ class AcquisitionFlowTest extends TestCase
             ->firstOrFail();
 
         $response = $this->post('/acquisitions', [
-            'asset_name' => 'Truk Logistik Test',
-            'category_id' => $category->category_id,
-            'acquisition_date' => '2026-11-30',
-            'acquisition_cost' => '250000000',
+            'source_type' => 'cash',
+            'invoice_no' => 'INV-UI-TEST-0001',
             'vendor_name' => 'PT Otomotif Nusantara',
-            'payment_method' => 'tunai',
+            'acquisition_date' => '2026-11-30',
+            'items' => [[
+                'item_type' => 'fixed_asset',
+                'item_name' => 'Truk Logistik Test',
+                'category_id' => $category->category_id,
+                'quantity' => 1,
+                'unit_cost' => '250000000',
+                'converted_qty' => 1,
+            ]],
         ]);
 
         $response->assertRedirect();
         $location = $response->headers->get('Location');
 
-        $asset = \App\Models\Asset::withoutGlobalScopes()
+        $acquisition = Acquisition::withoutGlobalScopes()
+            ->where('tenant_id', $user->tenant_id)
+            ->where('invoice_no', 'INV-UI-TEST-0001')
+            ->firstOrFail();
+
+        $this->assertSame('cash', $acquisition->source_type);
+        $this->assertSame('paid', $acquisition->payment_status);
+        $this->assertSame('250000000.00', $acquisition->total_amount);
+        $this->assertStringStartsWith('ACQ-', $acquisition->journal->no_ref);
+
+        $item = $acquisition->items()->firstOrFail();
+        $this->assertSame('fixed_asset', $item->item_type);
+        $this->assertSame(1, $item->quantity);
+        $this->assertSame(1, $item->converted_qty);
+
+        $asset = Asset::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
             ->where('asset_name', 'Truk Logistik Test')
             ->firstOrFail();
 
-        $this->assertMatchesRegularExpression('/^AST-KND-2026-\d{4}$/', $asset->asset_code);
+        $this->assertMatchesRegularExpression('/^AST-[A-Z]{3}-2026-\d{4}$/', $asset->asset_code);
         $this->assertEquals('250000000.00', $asset->book_value);
-        $this->assertEquals('active', $asset->status);
-
-        $this->assertDatabaseHas('acquisitions', [
-            'tenant_id' => $user->tenant_id,
-            'asset_id' => $asset->asset_id,
-            'vendor_name' => 'PT Otomotif Nusantara',
-        ]);
+        $this->assertSame('active', $asset->status);
+        $this->assertSame($item->acquisition_item_id, $asset->acquisition_item_id);
 
         $this->assertDatabaseHas('journal_details', [
+            'journal_id' => $acquisition->journal_id,
             'debit' => '250000000.00',
             'kredit' => '0.00',
         ]);
-
         $this->assertDatabaseHas('journal_details', [
+            'journal_id' => $acquisition->journal_id,
             'debit' => '0.00',
             'kredit' => '250000000.00',
         ]);
 
-        $this->get('/acquisitions')->assertOk()->assertSee($asset->asset_code);
+        $this->get('/acquisitions')->assertOk()->assertSee('INV-UI-TEST-0001');
         $this->get($location)->assertOk()->assertSee('BALANCED')->assertSee('250.000.000,00');
     }
 }
