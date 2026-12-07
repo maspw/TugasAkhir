@@ -94,7 +94,7 @@
                     <tr class="h-[42px] hover:bg-[#fafafa]">
                         <td class="px-5 font-mono text-[12px] text-[#171717]">{{ $dep->period }}</td>
                         <td class="px-4 font-mono text-[12px] text-[#432dd7]">
-                            {{ $dep->journalHeader?->no_ref ?? '—' }}
+                            {{ $dep->journal?->no_ref ?? '—' }}
                         </td>
                         <td class="px-4 text-right font-mono tabular-nums text-[#171717]">
                             Rp {{ number_format((float)$dep->depreciation_amount, 0, ',', '.') }}

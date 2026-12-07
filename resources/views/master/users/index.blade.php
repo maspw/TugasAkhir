@@ -16,7 +16,7 @@
                 Manajemen Pengguna
             </h1>
             <p class="mt-1 text-[13px] text-[#737373]">
-                Daftar akun pengguna yang terdaftar pada tenant aktif beserta peran aksesnya.
+                Kelola akun &amp; role pada tenant aktif: admin, staff aset, teknisi, dan pimpinan.
             </p>
         </div>
 
@@ -58,20 +58,26 @@
                     @php
                         $roleLabel = match ($usr->role) {
                             'admin' => 'Admin',
-                            'akuntan' => 'Staff Aset',
-                            'manajer' => 'Pimpinan',
+                            'staff_aset' => 'Staff Aset',
+                            'teknisi' => 'Teknisi',
+                            'pimpinan' => 'Pimpinan',
                             default => ucfirst($usr->role),
                         };
                         $roleClass = match ($usr->role) {
                             'admin' => 'bg-[#d7defd] text-[#432dd7] border-[#a6a5fe]',
-                            'akuntan' => 'bg-[#f0fdf4] text-[#15803d] border-emerald-200',
-                            'manajer' => 'bg-[#fffbeb] text-[#b45309] border-amber-200',
+                            'staff_aset' => 'bg-[#f0fdf4] text-[#15803d] border-emerald-200',
+                            'teknisi' => 'bg-[#eef2ff] text-[#3730a3] border-[#c7d2fe]',
+                            'pimpinan' => 'bg-[#fffbeb] text-[#b45309] border-amber-200',
                             default => 'bg-[#f5f5f5] text-[#525252] border-[#e5e5e5]',
                         };
+                        $isSelf = (int) $usr->user_id === (int) $currentUserId;
                     @endphp
-                    <tr class="h-[46px] hover:bg-[#fafafa] transition-colors">
+                    <tr class="h-[46px] hover:bg-[#fafafa] transition-colors {{ $usr->is_active ? '' : 'opacity-70' }}">
                         <td class="px-5 font-medium text-[#171717]">
                             {{ $usr->username }}
+                            @if ($isSelf)
+                                <span class="ml-1.5 text-[10px] font-medium text-[#432dd7]">(Anda)</span>
+                            @endif
                         </td>
                         <td class="px-4 font-mono text-[12px] text-[#525252]">
                             {{ $usr->email }}
@@ -82,17 +88,41 @@
                             </span>
                         </td>
                         <td class="px-4 text-center">
-                            <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-[#f0fdf4] text-[#15803d] border border-emerald-200">
-                                <span class="w-1.5 h-1.5 rounded-full bg-[#00c950]"></span>
-                                Aktif
-                            </span>
+                            @if ($usr->is_active)
+                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-[#f0fdf4] text-[#15803d] border border-emerald-200">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#00c950]"></span>
+                                    Aktif
+                                </span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[11px] font-medium bg-[#f5f5f5] text-[#737373] border border-[#e5e5e5]">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-[#a3a3a3]"></span>
+                                    Nonaktif
+                                </span>
+                            @endif
                         </td>
                         <td class="px-5 text-center">
-                            <button type="button"
-                                    @click='openEdit(@json($usr))'
-                                    class="inline-flex items-center gap-1 text-[12px] font-medium text-[#432dd7] hover:underline underline-offset-2 cursor-pointer">
-                                Edit
-                            </button>
+                            <div class="inline-flex items-center gap-3">
+                                <button type="button"
+                                        @click='openEdit(@json($usr))'
+                                        class="inline-flex items-center gap-1 text-[12px] font-medium text-[#432dd7] hover:underline underline-offset-2 cursor-pointer">
+                                    Edit
+                                </button>
+
+                                @if ($isSelf)
+                                    <span class="text-[11px] text-[#a3a3a3]">—</span>
+                                @else
+                                    <form method="POST"
+                                          action="{{ route('master.users.destroy', $usr) }}"
+                                          onsubmit="return confirm('Hapus pengguna {{ $usr->username }}? Tindakan ini tidak dapat dibatalkan.');">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit"
+                                                class="text-[12px] font-medium text-[#e11d48] hover:underline underline-offset-2 cursor-pointer">
+                                            Hapus
+                                        </button>
+                                    </form>
+                                @endif
+                            </div>
                         </td>
                     </tr>
                 @empty
@@ -148,14 +178,26 @@
                            class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
                 </div>
 
-                <div>
-                    <label class="block text-[12px] font-medium text-[#525252] mb-1">Role</label>
-                    <select name="role" x-model="form.role" required
-                            class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] bg-[#ffffff] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
-                        <option value="akuntan">Staff Aset (Akuntan)</option>
-                        <option value="admin">Admin</option>
-                        <option value="manajer">Pimpinan (Manajer)</option>
-                    </select>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[12px] font-medium text-[#525252] mb-1">Role</label>
+                        <select name="role" x-model="form.role" required
+                                class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] bg-[#ffffff] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                            <option value="admin">Admin</option>
+                            <option value="staff_aset">Staff Aset</option>
+                            <option value="teknisi">Teknisi</option>
+                            <option value="pimpinan">Pimpinan</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-[12px] font-medium text-[#525252] mb-1">Status Akun</label>
+                        <select name="is_active" x-model="form.is_active" required
+                                class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] bg-[#ffffff] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                            <option value="1">Aktif</option>
+                            <option value="0">Nonaktif</option>
+                        </select>
+                    </div>
                 </div>
 
                 <div class="flex items-center justify-end gap-2 pt-3 border-t border-[#e5e5e5]">
@@ -184,7 +226,8 @@ function userManager() {
             username: '',
             email: '',
             password: '',
-            role: 'akuntan',
+            role: 'staff_aset',
+            is_active: '1',
         },
         openCreate() {
             this.isEdit = false;
@@ -193,7 +236,8 @@ function userManager() {
                 username: '',
                 email: '',
                 password: '',
-                role: 'akuntan',
+                role: 'staff_aset',
+                is_active: '1',
             };
             this.modalOpen = true;
         },
@@ -205,6 +249,7 @@ function userManager() {
                 email: usr.email,
                 password: '',
                 role: usr.role,
+                is_active: usr.is_active ? '1' : '0',
             };
             this.modalOpen = true;
         }

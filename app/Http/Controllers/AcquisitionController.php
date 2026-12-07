@@ -19,13 +19,12 @@ class AcquisitionController extends Controller
 
     public function index(): View
     {
-        $acquisitions = Acquisition::with(['asset.category', 'journal'])
+        $acquisitions = Acquisition::with('journal')
+            ->withCount('items')
             ->latest('acquisition_id')
             ->paginate(15);
 
-        $totalValue = Acquisition::join('assets', 'acquisitions.asset_id', '=', 'assets.asset_id')
-            ->sum('assets.acquisition_cost');
-
+        $totalValue = (float) Acquisition::sum('total_amount');
         $totalCount = Acquisition::count();
 
         return view('acquisitions.index', compact('acquisitions', 'totalValue', 'totalCount'));
@@ -36,8 +35,7 @@ class AcquisitionController extends Controller
         $categories = AssetCategory::orderBy('category_name')->get();
         $accounts = ChartOfAccount::orderBy('account_code')->get()->keyBy('account_code');
 
-        // Mapping kategori -> kode akun aset tetap & metadata penyusutan untuk Alpine.js
-        $categoryAccountMap = $categories->mapWithKeys(function (AssetCategory $cat) use ($accounts) {
+        $categoryMap = $categories->mapWithKeys(function (AssetCategory $cat) use ($accounts) {
             $code = $cat->asset_account_code ?: '1-2100';
             $acc = $accounts->get($code);
 
@@ -52,22 +50,38 @@ class AcquisitionController extends Controller
             ];
         });
 
-        $paymentAccountMap = [
-            'tunai' => [
+        $paymentMap = [
+            Acquisition::SOURCE_CASH => [
                 'code' => $accounts->get('1-1100')?->account_code ?? '1-1100',
                 'name' => $accounts->get('1-1100')?->account_name ?? 'Kas / Bank',
             ],
-            'kredit' => [
+            Acquisition::SOURCE_CREDIT => [
                 'code' => $accounts->get('2-1100')?->account_code ?? '2-1100',
                 'name' => $accounts->get('2-1100')?->account_name ?? 'Utang Usaha',
             ],
-            'hibah' => [
+            Acquisition::SOURCE_GRANT => [
                 'code' => $accounts->get('4-1200')?->account_code ?? '4-1200',
                 'name' => $accounts->get('4-1200')?->account_name ?? 'Pendapatan Hibah',
             ],
+            Acquisition::SOURCE_GIFT => [
+                'code' => $accounts->get('4-1300')?->account_code ?? '4-1300',
+                'name' => $accounts->get('4-1300')?->account_name ?? 'Pendapatan Sumbangan',
+            ],
         ];
 
-        return view('acquisitions.create', compact('categories', 'categoryAccountMap', 'paymentAccountMap'));
+        $consumable = $accounts->first(fn ($acc) => str_starts_with($acc->account_code, '1-14'));
+
+        $consumableAccount = [
+            'code' => $consumable?->account_code ?? '1-1400',
+            'name' => $consumable?->account_name ?? 'Perlengkapan & Bahan Habis Pakai',
+        ];
+
+        return view('acquisitions.create', compact(
+            'categories',
+            'categoryMap',
+            'paymentMap',
+            'consumableAccount'
+        ));
     }
 
     public function store(StoreAcquisitionRequest $request): RedirectResponse
@@ -77,7 +91,7 @@ class AcquisitionController extends Controller
 
             return redirect()
                 ->route('acquisitions.show', $acquisition->acquisition_id)
-                ->with('success', 'Perolehan aset berhasil dicatat dan jurnal umum telah diposting secara otomatis.');
+                ->with('success', 'Dokumen perolehan berhasil dicatat dan jurnal ACQ telah diposting secara otomatis.');
         } catch (Throwable $e) {
             return back()
                 ->withInput()
@@ -88,7 +102,8 @@ class AcquisitionController extends Controller
     public function show(Acquisition $acquisition): View
     {
         $acquisition->load([
-            'asset.category',
+            'items.category',
+            'items.asset',
             'journal.details.account',
         ]);
 

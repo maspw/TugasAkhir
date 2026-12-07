@@ -37,8 +37,8 @@ class AssetController extends Controller
 
         $asset->load([
             'category',
-            'acquisition.journalHeader',
-            'depreciations' => fn ($q) => $q->with('journalHeader:journal_id,no_ref,transaction_date')->orderByDesc('period'),
+            'acquisitionItem.acquisition.journal',
+            'depreciations' => fn ($q) => $q->with('journal:journal_id,no_ref,transaction_date')->orderByDesc('period'),
             'impairments',
         ]);
 

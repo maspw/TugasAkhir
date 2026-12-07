@@ -116,6 +116,7 @@
                                     @endif
                                 </a>
                             </li>
+                            @if(($user?->role ?? null) === 'admin')
                             <li>
                                 <a href="{{ route('master.users.index') }}"
                                    class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('master.users.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
@@ -130,6 +131,7 @@
                                     @endif
                                 </a>
                             </li>
+                            @endif
                         </ul>
                     </div>
 
@@ -238,7 +240,7 @@
                 <div class="flex items-center justify-between gap-2 px-2 py-1.5">
                     <div class="min-w-0">
                         <p class="text-xs font-semibold text-[#171717] truncate">{{ $user?->username }}</p>
-                        <p class="text-[11px] text-[#737373] capitalize">{{ $user?->role }}</p>
+                        <p class="text-[11px] text-[#737373] capitalize">{{ str_replace('_', ' ', $user?->role ?? '') }}</p>
                     </div>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
@@ -279,9 +281,9 @@
                             ->implode('') ?: 'U';
                         $roleLabel = match ($user?->role) {
                             'admin' => 'Admin',
-                            'akuntan' => 'Staff Aset',
+                            'staff_aset' => 'Staff Aset',
                             'teknisi' => 'Teknisi',
-                            'manajer' => 'Pimpinan',
+                            'pimpinan' => 'Pimpinan',
                             default => ucfirst((string) ($user?->role ?? 'User')),
                         };
                     @endphp
@@ -343,6 +345,13 @@
                     <div class="mb-5 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 flex items-center gap-2.5 text-sm text-emerald-800">
                         <span class="w-2 h-2 rounded-full bg-[#00c950] shrink-0"></span>
                         <span>{{ session('success') }}</span>
+                    </div>
+                @endif
+
+                @if(session('error'))
+                    <div class="mb-5 rounded-md border border-rose-200 bg-rose-50 px-4 py-3 flex items-center gap-2.5 text-sm text-[#e11d48]">
+                        <span class="w-2 h-2 rounded-full bg-[#e11d48] shrink-0"></span>
+                        <span>{{ session('error') }}</span>
                     </div>
                 @endif
 

@@ -68,7 +68,7 @@ class PostAcquisitionCostController extends Controller
         $assets = Asset::orderBy('asset_code')
             ->get(['asset_id', 'asset_code', 'asset_name']);
 
-        $canManage = in_array(auth()->user()->role, ['admin', 'akuntan', 'teknisi'], true);
+        $canManage = in_array(auth()->user()->role, ['admin', 'staff_aset', 'teknisi'], true);
 
         return view('post-acquisition-costs.index', compact(
             'records',

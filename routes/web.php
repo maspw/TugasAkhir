@@ -39,8 +39,9 @@ Route::middleware('auth')->group(function () {
             ->parameters(['coa' => 'coa']);
 
         Route::resource('users', UserController::class)
-            ->only(['index', 'store', 'update'])
-            ->parameters(['users' => 'user']);
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->parameters(['users' => 'user'])
+            ->middleware('role:admin');
     });
 
     Route::resource('assets', AssetController::class)
@@ -50,8 +51,8 @@ Route::middleware('auth')->group(function () {
         ->only(['index', 'create', 'store', 'show']);
 
     // Catat pengeluaran pasca-perolehan: staf aset, teknisi, admin.
-    // Pimpinan (manajer) bersifat read-only (index & detail).
-    Route::middleware('role:admin,akuntan,teknisi')->group(function () {
+    // Pimpinan bersifat read-only (index & detail).
+    Route::middleware('role:admin,staff_aset,teknisi')->group(function () {
         Route::get('post-acquisition-costs/create', [PostAcquisitionCostController::class, 'create'])
             ->name('post-acquisition-costs.create');
         Route::post('post-acquisition-costs', [PostAcquisitionCostController::class, 'store'])
@@ -61,7 +62,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('post-acquisition-costs', PostAcquisitionCostController::class)
         ->only(['index', 'show'])
         ->parameters(['post-acquisition-costs' => 'post_acquisition_cost'])
-        ->middleware('role:admin,akuntan,manajer,teknisi');
+        ->middleware('role:admin,staff_aset,pimpinan,teknisi');
 
     Route::get('depreciations', [DepreciationController::class, 'index'])->name('depreciations.index');
     Route::get('depreciations/create', [DepreciationController::class, 'create'])->name('depreciations.create');

@@ -30,12 +30,16 @@ class DepreciationFlowTest extends TestCase
             ->firstOrFail();
 
         $this->post('/acquisitions', [
-            'asset_name'       => 'Tanah Gudang Cikarang',
-            'category_id'      => $landCategory->category_id,
-            'acquisition_date' => '2026-11-30',
-            'acquisition_cost' => '500000000',
+            'source_type'      => 'cash',
             'vendor_name'      => 'PT Kawasan Industri',
-            'payment_method'   => 'tunai',
+            'acquisition_date' => '2026-11-30',
+            'items'            => [[
+                'item_type'   => 'fixed_asset',
+                'item_name'   => 'Tanah Gudang Cikarang',
+                'category_id' => $landCategory->category_id,
+                'quantity'    => 1,
+                'unit_cost'   => '500000000',
+            ]],
         ])->assertRedirect();
 
         // 2. Peralatan IT (declining_balance, 4 thn -> rate 50% -> 48jt * 50% / 12 = 2.000.000/bln)
@@ -45,13 +49,17 @@ class DepreciationFlowTest extends TestCase
             ->firstOrFail();
 
         $this->post('/acquisitions', [
-            'asset_name'       => 'Server Rack Dell PowerEdge',
-            'category_id'      => $itCategory->category_id,
-            'acquisition_date' => '2026-11-30',
-            'acquisition_cost' => '48000000',
-            'residual_value'   => '0',
+            'source_type'      => 'cash',
             'vendor_name'      => 'PT Tech Indonesia',
-            'payment_method'   => 'tunai',
+            'acquisition_date' => '2026-11-30',
+            'items'            => [[
+                'item_type'     => 'fixed_asset',
+                'item_name'     => 'Server Rack Dell PowerEdge',
+                'category_id'   => $itCategory->category_id,
+                'quantity'      => 1,
+                'unit_cost'     => '48000000',
+                'residual_value' => '0',
+            ]],
         ])->assertRedirect();
 
         // 3. Peralatan dan Mesin (straight_line, 5 thn = 60 bln -> 60jt / 60 = 1.000.000/bln)
@@ -61,13 +69,17 @@ class DepreciationFlowTest extends TestCase
             ->firstOrFail();
 
         $this->post('/acquisitions', [
-            'asset_name'       => 'Mesin Conveyor Sortir',
-            'category_id'      => $msnCategory->category_id,
-            'acquisition_date' => '2026-11-30',
-            'acquisition_cost' => '60000000',
-            'residual_value'   => '0',
+            'source_type'      => 'credit',
             'vendor_name'      => 'PT Mesin Industri',
-            'payment_method'   => 'kredit',
+            'acquisition_date' => '2026-11-30',
+            'items'            => [[
+                'item_type'     => 'fixed_asset',
+                'item_name'     => 'Mesin Conveyor Sortir',
+                'category_id'   => $msnCategory->category_id,
+                'quantity'      => 1,
+                'unit_cost'     => '60000000',
+                'residual_value' => '0',
+            ]],
         ])->assertRedirect();
 
         $itAsset = Asset::withoutGlobalScopes()

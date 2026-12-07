@@ -12,6 +12,21 @@ class User extends Authenticatable
 {
     use BelongsToTenant, Notifiable;
 
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_STAFF_ASET = 'staff_aset';
+    public const ROLE_TEKNISI = 'teknisi';
+    public const ROLE_PIMPINAN = 'pimpinan';
+
+    /**
+     * Role yang diizinkan pada Use Case "Kelola User & Role".
+     */
+    public const ROLES = [
+        self::ROLE_ADMIN,
+        self::ROLE_STAFF_ASET,
+        self::ROLE_TEKNISI,
+        self::ROLE_PIMPINAN,
+    ];
+
     protected $primaryKey = 'user_id';
 
     protected $fillable = [
@@ -20,6 +35,7 @@ class User extends Authenticatable
         'email',
         'password',
         'role',
+        'is_active',
     ];
 
     protected $hidden = [
@@ -28,7 +44,12 @@ class User extends Authenticatable
     ];
 
     protected $casts = [
-        'password' => 'hashed',
+        'password'  => 'hashed',
+        'is_active' => 'boolean',
+    ];
+
+    protected $attributes = [
+        'is_active' => true,
     ];
 
     // ─── Relasi ───────────────────────────────────────────────

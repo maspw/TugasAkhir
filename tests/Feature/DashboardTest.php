@@ -22,7 +22,7 @@ class DashboardTest extends TestCase
         $this->actingAs($user)
             ->get('/dashboard')
             ->assertOk()
-            ->assertSee('Dashboard Eksekutif Aset Tetap')
+            ->assertSee('Dashboard Aset Tetap')
             ->assertSee('Nilai Perolehan Bruto')
             ->assertSee('Nilai Buku Bersih')
             ->assertSee('Akumulasi Penyusutan')

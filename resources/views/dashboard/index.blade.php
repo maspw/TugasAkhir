@@ -15,7 +15,7 @@
                 RINGKASAN KINERJA &amp; VALUASI SIKLUS ASET
             </p>
             <h1 class="text-2xl font-semibold tracking-tight text-[#171717]">
-                Dashboard Eksekutif Aset Tetap
+                Dashboard Aset Tetap
             </h1>
             <p class="mt-1 text-[13px] text-[#737373]">
                 Periode:
@@ -394,7 +394,7 @@
                 @forelse($recentJournals as $journal)
                     @php
                         $noRef = $journal->no_ref ?? '';
-                        $isAcq = str_starts_with($noRef, 'JRN-ACQ-');
+                        $isAcq = str_starts_with($noRef, 'ACQ-') || str_starts_with($noRef, 'JRN-ACQ-');
                         $isDep = str_starts_with($noRef, 'JRN-DEP-');
                         $badgeClass = $isAcq
                             ? 'bg-[#d7defd] text-[#432dd7] border-[#a6a5fe]'
