@@ -1,15 +1,18 @@
 <?php
 
 use App\Http\Controllers\AcquisitionController;
+use App\Http\Controllers\AcquisitionConversionController;
 use App\Http\Controllers\AssetCategoryController;
 use App\Http\Controllers\AssetController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChartOfAccountController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationController;
+use App\Http\Controllers\LegacyAssetImportController;
 use App\Http\Controllers\PostAcquisitionCostController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\VendorPaymentController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
@@ -44,11 +47,44 @@ Route::middleware('auth')->group(function () {
             ->middleware('role:admin');
     });
 
+    // Impor aset lama tanpa faktur; harus didaftarkan sebelum resource assets.
+    Route::middleware('role:admin,staff_aset')->group(function () {
+        Route::get('assets/import', [LegacyAssetImportController::class, 'index'])
+            ->name('assets.import.index');
+        Route::post('assets/import', [LegacyAssetImportController::class, 'store'])
+            ->name('assets.import.store');
+        Route::get('assets/import/template/{format}', [LegacyAssetImportController::class, 'template'])
+            ->whereIn('format', ['csv', 'xlsx'])
+            ->name('assets.import.template');
+    });
+
     Route::resource('assets', AssetController::class)
         ->only(['index', 'show']);
 
     Route::resource('acquisitions', AcquisitionController::class)
         ->only(['index', 'create', 'store', 'show']);
+
+    // Konversi/penetapan unit dari acquisition_items: tanpa jurnal baru.
+    Route::middleware('role:admin,staff_aset')->group(function () {
+        Route::get('conversions', [AcquisitionConversionController::class, 'index'])
+            ->name('conversions.index');
+        Route::get('acquisitions/{acquisitionItem}/convert', [AcquisitionConversionController::class, 'create'])
+            ->name('conversions.create');
+        Route::post('acquisitions/{acquisitionItem}/convert', [AcquisitionConversionController::class, 'store'])
+            ->name('conversions.store');
+    });
+
+    // Pembayaran pemasok: hanya faktur kredit yang belum lunas.
+    Route::middleware('role:admin,staff_aset')->group(function () {
+        Route::get('vendor-payments', [VendorPaymentController::class, 'index'])
+            ->name('vendor-payments.index');
+        Route::get('vendor-payments/create/{acquisition}', [VendorPaymentController::class, 'create'])
+            ->name('vendor-payments.create');
+        Route::post('vendor-payments', [VendorPaymentController::class, 'store'])
+            ->name('vendor-payments.store');
+        Route::get('vendor-payments/{vendorPayment}', [VendorPaymentController::class, 'show'])
+            ->name('vendor-payments.show');
+    });
 
     // Catat pengeluaran pasca-perolehan: staf aset, teknisi, admin.
     // Pimpinan bersifat read-only (index & detail).

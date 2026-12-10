@@ -20,7 +20,18 @@
             </p>
         </div>
 
-        <form method="GET" action="{{ route('assets.index') }}" class="flex flex-wrap items-center gap-2" x-data>
+        <div class="flex flex-wrap items-center gap-2">
+            @if(in_array(auth()->user()->role, ['admin', 'staff_aset'], true))
+                <a href="{{ route('assets.import.index') }}"
+                   class="inline-flex items-center gap-2 h-9 rounded-md border border-[#a6a5fe] bg-[#d7defd] hover:bg-[#c6d2ff] px-3 text-[13px] font-medium text-[#0a0a0a] transition-colors">
+                    <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                    </svg>
+                    Impor Aset Lama
+                </a>
+            @endif
+
+            <form method="GET" action="{{ route('assets.index') }}" class="flex flex-wrap items-center gap-2" x-data>
             <select name="category_id"
                     @change="$el.closest('form').submit()"
                     class="h-9 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 text-[13px] text-[#171717] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
@@ -47,7 +58,8 @@
                     Reset
                 </a>
             @endif
-        </form>
+            </form>
+        </div>
     </div>
 
     {{-- Table --}}

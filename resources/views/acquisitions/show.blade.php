@@ -19,12 +19,20 @@
         ];
         $statusLabels = [
             'paid'           => ['label' => 'Lunas', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+            'partial'        => ['label' => 'Dibayar Sebagian', 'class' => 'bg-amber-50 text-[#b45309] border-amber-200'],
             'unpaid'         => ['label' => 'Belum Lunas', 'class' => 'bg-rose-50 text-[#e11d48] border-rose-200'],
             'not_applicable' => ['label' => 'N/A', 'class' => 'bg-[#f5f5f5] text-[#525252] border-[#e5e5e5]'],
         ];
         $status = $statusLabels[$acquisition->payment_status] ?? $statusLabels['not_applicable'];
         $fixedCount = $items->where('item_type', 'fixed_asset')->count();
         $consumableCount = $items->where('item_type', 'consumable')->count();
+        $canConvert = in_array(auth()->user()?->role, ['admin', 'staff_aset'], true);
+        $totalPaid = round((float) $acquisition->payments->sum('amount'), 2);
+        $remaining = round((float) $acquisition->total_amount - $totalPaid, 2);
+        $canPay = $acquisition->source_type === 'credit'
+            && $acquisition->payment_status !== 'paid'
+            && $remaining > 0
+            && $canConvert;
     @endphp
 
     {{-- Header --}}
@@ -54,6 +62,12 @@
                class="rounded-md border border-[#e5e5e5] bg-[#ffffff] hover:bg-[#f5f5f5] px-3.5 py-2 text-sm font-medium text-[#171717] transition-colors">
                 &larr; Kembali ke Daftar
             </a>
+            @if($canPay)
+                <a href="{{ route('vendor-payments.create', $acquisition) }}"
+                   class="rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3.5 py-2 text-sm font-medium text-emerald-700 transition-colors">
+                    Catat Pembayaran
+                </a>
+            @endif
             <a href="{{ route('acquisitions.create') }}"
                class="rounded-md border border-[#a6a5fe] bg-[#d7defd] hover:bg-[#c6d2ff] px-3.5 py-2 text-sm text-[#0a0a0a] font-medium transition-colors">
                 + Perolehan Baru
@@ -129,6 +143,20 @@
                         Rp {{ number_format((float) $acquisition->total_amount, 2, ',', '.') }}
                     </dd>
                 </div>
+                @if($acquisition->source_type === 'credit')
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-[#737373]">Total Dibayar</dt>
+                        <dd class="font-mono tabular-nums text-[#525252]">
+                            Rp {{ number_format($totalPaid, 2, ',', '.') }}
+                        </dd>
+                    </div>
+                    <div class="flex justify-between gap-4">
+                        <dt class="text-[#737373]">Sisa Utang</dt>
+                        <dd class="font-mono tabular-nums font-semibold text-[#171717]">
+                            Rp {{ number_format($remaining, 2, ',', '.') }}
+                        </dd>
+                    </div>
+                @endif
                 <div class="flex justify-between gap-4">
                     <dt class="text-[#737373]">Keterangan Jurnal</dt>
                     <dd class="text-[#525252] text-right max-w-xs">{{ $journal->description }}</dd>
@@ -153,7 +181,7 @@
                         <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-right">Qty</th>
                         <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-right">Harga Satuan</th>
                         <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-right">Subtotal</th>
-                        <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Kode Aset</th>
+                        <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Kode Aset / Penetapan</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-[#e5e5e5] text-sm">
@@ -175,8 +203,40 @@
                             <td class="px-5 py-2.5 font-mono tabular-nums text-right font-medium text-[#171717]">
                                 Rp {{ number_format($item->lineTotal(), 2, ',', '.') }}
                             </td>
-                            <td class="px-5 py-2.5 font-mono text-xs text-[#432dd7]">
-                                {{ $item->asset?->asset_code ?? '—' }}
+                            <td class="px-5 py-2.5 text-xs">
+                                <div class="flex flex-col gap-1">
+                                    <span class="font-mono text-[#737373]">
+                                        {{ $item->converted_qty }}/{{ $item->quantity }} unit
+                                    </span>
+
+                                    @if($item->isFixedAsset() && $item->assets->isNotEmpty())
+                                        <span class="font-mono text-[#432dd7]">
+                                            {{ $item->assets->take(3)->pluck('asset_code')->implode(', ') }}
+                                            @if($item->assets->count() > 3)
+                                                +{{ $item->assets->count() - 3 }} lainnya
+                                            @endif
+                                        </span>
+                                    @elseif(! $item->isFixedAsset() && $item->consumableItems->isNotEmpty())
+                                        <span class="text-amber-700">
+                                            {{ $item->consumableItems->sum('quantity') }} unit di persediaan
+                                        </span>
+                                    @endif
+
+                                    @if($item->remainingQty() > 0)
+                                        @if($canConvert)
+                                            <a href="{{ route('conversions.create', $item) }}"
+                                               class="inline-flex w-fit items-center rounded-md border border-[#a6a5fe] bg-[#d7defd] px-2 py-1 text-[11px] font-medium text-[#0a0a0a] hover:bg-[#c6d2ff]">
+                                                Konversi sisa {{ $item->remainingQty() }} unit
+                                            </a>
+                                        @else
+                                            <span class="text-[#737373]">Menunggu penetapan</span>
+                                        @endif
+                                    @else
+                                        <span class="inline-flex w-fit items-center rounded-md border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
+                                            Selesai
+                                        </span>
+                                    @endif
+                                </div>
                             </td>
                         </tr>
                     @endforeach
@@ -247,4 +307,65 @@
             </table>
         </div>
     </div>
+    @if($acquisition->source_type === 'credit')
+        <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] overflow-hidden mt-6">
+            <div class="px-5 py-4 border-b border-[#e5e5e5] flex items-center justify-between gap-3">
+                <div>
+                    <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-[#171717]">Riwayat Pembayaran Pemasok</h2>
+                    <p class="text-xs text-[#737373] mt-0.5">Pelunasan utang usaha beserta jurnal PAY.</p>
+                </div>
+                @if($canPay)
+                    <a href="{{ route('vendor-payments.create', $acquisition) }}"
+                       class="inline-flex items-center rounded-md border border-[#a6a5fe] bg-[#d7defd] px-3 py-1.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-[#c6d2ff]">
+                        Catat Pembayaran
+                    </a>
+                @endif
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-[#f5f5f5] border-b border-[#e5e5e5] h-[40px]">
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Tanggal</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Akun Kas / Bank</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-right">Nominal</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373]">Jurnal</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-[#737373] text-center">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-[#e5e5e5] text-sm">
+                        @forelse($acquisition->payments->sortBy('payment_id') as $payment)
+                            <tr class="h-[44px] hover:bg-[#fafafa] transition-colors">
+                                <td class="px-5 font-mono tabular-nums text-[#525252] whitespace-nowrap">
+                                    {{ $payment->payment_date?->format('d/m/Y') }}
+                                </td>
+                                <td class="px-5 font-mono text-xs text-[#525252] whitespace-nowrap">
+                                    {{ $payment->paymentAccount?->account_code }} — {{ $payment->paymentAccount?->account_name }}
+                                </td>
+                                <td class="px-5 text-right font-mono tabular-nums font-semibold text-[#171717] whitespace-nowrap">
+                                    Rp {{ number_format((float) $payment->amount, 2, ',', '.') }}
+                                </td>
+                                <td class="px-5 font-mono text-xs text-[#432dd7] whitespace-nowrap">
+                                    {{ $payment->journal?->no_ref }}
+                                </td>
+                                <td class="px-5 text-center whitespace-nowrap">
+                                    <a href="{{ route('vendor-payments.show', $payment) }}"
+                                       class="text-[12px] font-medium text-[#432dd7] hover:underline underline-offset-2">
+                                        Bukti
+                                    </a>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="5" class="px-5 py-8 text-center text-[13px] text-[#737373]">
+                                    Belum ada pembayaran. Faktur kredit ini masih memiliki sisa utang
+                                    Rp {{ number_format($remaining, 2, ',', '.') }}.
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
 @endsection

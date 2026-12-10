@@ -120,20 +120,16 @@ class AcquisitionService
                 'reference_document_no' => $data['reference_document_no'] ?? null,
             ]);
 
-            // 4. Detail item + aset tetap untuk fixed_asset.
+            // 4. Detail item. Aset fisik baru dibentuk lewat konversi/penetapan.
             foreach ($resolvedItems as $row) {
-                $item = $acquisition->items()->create([
+                $acquisition->items()->create([
                     'item_type'     => $row['item_type'],
                     'item_name'     => trim((string) $row['item_name']),
                     'category_id'   => $row['category']?->category_id,
                     'quantity'      => $row['quantity'],
                     'unit_cost'     => $row['unit_cost'],
-                    'converted_qty' => $row['converted_qty'],
+                    'converted_qty' => 0,
                 ]);
-
-                if ($row['item_type'] === 'fixed_asset') {
-                    $this->createAsset($tenantId, $acquisition, $item, $row);
-                }
             }
 
             return $acquisition->load('items', 'journal.details.account');
@@ -177,18 +173,15 @@ class AcquisitionService
                 $debitAccount = $this->resolveConsumableAccount();
             }
 
-            $convertedQty = (int) ($item['converted_qty'] ?? 0);
-
             return [
                 'item_type'     => $itemType,
                 'item_name'     => (string) ($item['item_name'] ?? ''),
                 'quantity'      => $quantity,
                 'unit_cost'     => $unitCost,
                 'amount_cents'  => $amountCents,
-                'converted_qty' => $convertedQty > 0 ? $convertedQty : $quantity,
+                'converted_qty' => 0,
                 'category'      => $category,
                 'debit_account' => $debitAccount,
-                'source'        => $item,
             ];
         });
     }
@@ -283,40 +276,6 @@ class AcquisitionService
         }
 
         return $account;
-    }
-
-    private function createAsset(int $tenantId, Acquisition $acquisition, $item, array $row): Asset
-    {
-        /** @var AssetCategory $category */
-        $category = $row['category'];
-        $cost = round($row['amount_cents'] / 100, 2);
-        $isDepreciable = (bool) $category->is_depreciable;
-
-        $residualValue = $isDepreciable
-            ? min($cost, round((float) ($row['source']['residual_value'] ?? 0), 2))
-            : $cost;
-
-        $depreciationMethod = $isDepreciable
-            ? ($row['source']['depreciation_method'] ?? $category->depreciation_method)
-            : null;
-
-        return Asset::create([
-            'tenant_id'           => $tenantId,
-            'category_id'         => $category->category_id,
-            'acquisition_item_id' => $item->acquisition_item_id,
-            'asset_code'          => $this->generateAssetCode(
-                $tenantId,
-                $category,
-                $acquisition->acquisition_date->toDateString()
-            ),
-            'asset_name'          => trim((string) $row['item_name']),
-            'acquisition_date'    => $acquisition->acquisition_date->toDateString(),
-            'acquisition_cost'    => $cost,
-            'book_value'          => $cost,
-            'residual_value'      => $residualValue,
-            'depreciation_method' => $depreciationMethod,
-            'status'              => 'active',
-        ]);
     }
 
     /**

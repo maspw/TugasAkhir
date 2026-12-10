@@ -6,6 +6,7 @@ use App\Models\Acquisition;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\ChartOfAccount;
+use App\Models\ConsumableItem;
 use App\Models\JournalDetail;
 use App\Models\JournalHeader;
 use App\Models\Tenant;
@@ -131,16 +132,54 @@ class AcquisitionHeaderDetailTest extends TestCase
         $this->assertSame(250000.00, $byCode['1-1400']);  // Consumable 10 x 25.000
         $this->assertSame(7250000.00, $byCode['1-1100']); // Kas
 
-        $items = $acquisition->items;
-        $assetItemIds = $items->where('item_type', 'fixed_asset')->pluck('acquisition_item_id');
+        $items = $acquisition->items();
+        $this->assertSame(3, $items->count());
 
-        $this->assertSame(2, Asset::withoutGlobalScopes()
-            ->whereIn('acquisition_item_id', $assetItemIds)
+        // Aset fisik baru terbentuk saat konversi per item.
+        $this->assertSame(0, Asset::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant->tenant_id)
             ->count());
 
-        $consumable = $items->firstWhere('item_type', 'consumable');
-        $this->assertNull($consumable->asset);
+        foreach ($acquisition->items as $item) {
+            $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
+                'quantity'  => $item->quantity,
+                'condition' => 'new',
+            ])->assertSessionHasNoErrors();
+        }
+
+        $mesinItem = $acquisition->items->firstWhere('item_name', 'Mesin CNC');
+        $trukItem = $acquisition->items->firstWhere('item_name', 'Truk Box');
+        $consumable = $acquisition->items->firstWhere('item_type', 'consumable');
+
+        $mesinAssets = Asset::withoutGlobalScopes()
+            ->where('acquisition_item_id', $mesinItem->acquisition_item_id)
+            ->get();
+
+        $this->assertCount(2, $mesinAssets);
+        $this->assertSame(2000000.00, round((float) $mesinAssets->sum('acquisition_cost'), 2));
+        $mesinAssets->each(fn ($asset) => $this->assertEquals('1000000.00', $asset->acquisition_cost));
+
+        $trukAsset = Asset::withoutGlobalScopes()
+            ->where('acquisition_item_id', $trukItem->acquisition_item_id)
+            ->sole();
+
+        $this->assertEquals('5000000.00', $trukAsset->acquisition_cost);
+
+        $this->assertSame(0, Asset::withoutGlobalScopes()
+            ->where('acquisition_item_id', $consumable->acquisition_item_id)
+            ->count());
+
+        $consumable->refresh();
         $this->assertSame(10, $consumable->converted_qty);
+        $this->assertDatabaseHas('consumable_items', [
+            'tenant_id'           => $this->tenant->tenant_id,
+            'acquisition_item_id' => $consumable->acquisition_item_id,
+            'quantity'            => 10,
+            'unit_cost'           => '25000.00',
+        ]);
+        $this->assertSame(1, ConsumableItem::withoutGlobalScopes()
+            ->where('acquisition_item_id', $consumable->acquisition_item_id)
+            ->count());
     }
 
     public function test_credit_acquisition_is_unpaid_and_credits_accounts_payable(): void
@@ -348,12 +387,11 @@ class AcquisitionHeaderDetailTest extends TestCase
     private function fixedItem(string $name, AssetCategory $category, int $qty, string $unitCost): array
     {
         return [
-            'item_type'     => 'fixed_asset',
-            'item_name'     => $name,
-            'category_id'   => $category->category_id,
-            'quantity'      => $qty,
-            'unit_cost'     => $unitCost,
-            'converted_qty' => $qty,
+            'item_type'   => 'fixed_asset',
+            'item_name'   => $name,
+            'category_id' => $category->category_id,
+            'quantity'    => $qty,
+            'unit_cost'   => $unitCost,
         ];
     }
 }
