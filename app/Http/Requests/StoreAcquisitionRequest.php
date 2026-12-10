@@ -68,12 +68,6 @@ class StoreAcquisitionRequest extends FormRequest
             ],
             'items.*.quantity'      => ['required', 'integer', 'min:1'],
             'items.*.unit_cost'     => ['required', 'numeric', 'gt:0'],
-            'items.*.converted_qty' => ['nullable', 'integer', 'min:1'],
-            'items.*.residual_value' => ['nullable', 'numeric', 'min:0'],
-            'items.*.depreciation_method' => [
-                'nullable',
-                Rule::in(['straight_line', 'declining_balance']),
-            ],
         ];
     }
 

@@ -15,7 +15,7 @@ class AssetController extends Controller
         $statusFilter = $request->query('status');
         $categoryFilter = $request->query('category_id');
 
-        $assets = Asset::with(['category:category_id,category_code,category_name'])
+        $assets = Asset::with(['category:category_id,category_code,category_name,is_depreciable,depreciation_method'])
             ->withSum('depreciations as total_depreciation', 'depreciation_amount')
             ->where('tenant_id', $tenantId)
             ->when($statusFilter, fn ($q) => $q->where('status', $statusFilter))

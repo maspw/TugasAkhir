@@ -103,8 +103,11 @@ class AcquisitionController extends Controller
     {
         $acquisition->load([
             'items.category',
-            'items.asset',
+            'items.assets',
+            'items.consumableItems',
             'journal.details.account',
+            'payments.journal:journal_id,no_ref,transaction_date',
+            'payments.paymentAccount:account_id,account_code,account_name',
         ]);
 
         return view('acquisitions.show', compact('acquisition'));

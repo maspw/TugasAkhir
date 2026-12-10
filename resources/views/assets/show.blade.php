@@ -45,6 +45,7 @@
             </p>
             <p class="mt-1 text-[11px] font-mono text-[#737373]">
                 Residu: Rp {{ number_format((float)($asset->residual_value ?? 0), 0, ',', '.') }}
+                &middot; Akum. susut: Rp {{ number_format((float)($asset->accumulated_depreciation ?? max(0, (float)$asset->acquisition_cost - (float)$asset->book_value)), 0, ',', '.') }}
             </p>
         </div>
 
@@ -60,7 +61,8 @@
                 @endif
             </p>
             <p class="mt-1 text-[11px] font-mono text-[#737373]">
-                Umur ekonomis: {{ $asset->category?->useful_life_years ?? 0 }} tahun
+                Umur ekonomis:
+                {{ $asset->useful_life_months ? $asset->useful_life_months . ' bulan' : ($asset->category?->useful_life_years ?? 0) . ' tahun' }}
             </p>
         </div>
 

@@ -12,7 +12,6 @@
             'category_id'   => $defaultCategoryId,
             'quantity'      => 1,
             'unit_cost'     => '',
-            'converted_qty' => 1,
         ]]);
     @endphp
 
@@ -237,12 +236,6 @@
                                            class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-2.5 py-1.5 text-sm font-mono tabular-nums text-right text-[#171717] placeholder:text-[#737373] focus:border-[#432dd7] focus:outline-none">
                                 </div>
 
-                                <div class="col-span-1 sm:col-span-2">
-                                    <label class="block text-[11px] font-medium text-[#737373] mb-1">Konversi</label>
-                                    <input type="number" min="1" step="1" :name="`items[${index}][converted_qty]`" x-model.number="item.converted_qty"
-                                           class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-2.5 py-1.5 text-sm font-mono tabular-nums text-right text-[#171717] focus:border-[#432dd7] focus:outline-none">
-                                </div>
-
                                 <div class="col-span-1 sm:col-span-2 flex items-end justify-end">
                                     <div class="w-full text-right">
                                         <span class="block text-[11px] text-[#737373]">Subtotal</span>
@@ -256,6 +249,7 @@
 
                 <p class="mt-2 text-[11px] leading-relaxed text-[#737373]">
                     Ongkos kirim/instalasi tidak diinput terpisah — masukkan ke <strong>harga satuan</strong> agar sub-ledger aset tidak selisih.
+                    Baris aset tetap akan dibentuk per unit melalui menu <strong>Konversi &amp; Penetapan</strong> setelah dokumen tersimpan.
                 </p>
             </div>
 
@@ -377,7 +371,6 @@
                         category_id: source.category_id || this.defaultCategoryId(),
                         quantity: source.quantity || 1,
                         unit_cost: source.unit_cost || '',
-                        converted_qty: source.converted_qty || source.quantity || 1,
                     };
                 },
 

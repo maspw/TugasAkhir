@@ -20,6 +20,7 @@ class Acquisition extends Model
 
     public const PAYMENT_PAID = 'paid';
     public const PAYMENT_UNPAID = 'unpaid';
+    public const PAYMENT_PARTIAL = 'partial';
     public const PAYMENT_NOT_APPLICABLE = 'not_applicable';
 
     protected $primaryKey = 'acquisition_id';
@@ -70,5 +71,10 @@ class Acquisition extends Model
     public function journal(): BelongsTo
     {
         return $this->belongsTo(JournalHeader::class, 'journal_id', 'journal_id');
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(VendorPayment::class, 'acquisition_id', 'acquisition_id');
     }
 }

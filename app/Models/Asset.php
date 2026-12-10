@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use RuntimeException;
 
 class Asset extends Model
 {
@@ -23,17 +24,35 @@ class Asset extends Model
         'acquisition_date',
         'acquisition_cost',
         'book_value',
+        'accumulated_depreciation',
+        'accumulated_impairment',
         'residual_value',
         'depreciation_method',
         'status',
     ];
 
     protected $casts = [
-        'acquisition_date' => 'date',
-        'acquisition_cost' => 'decimal:2',
-        'book_value'       => 'decimal:2',
-        'residual_value'   => 'decimal:2',
+        'acquisition_date'      => 'date',
+        'acquisition_cost'      => 'decimal:2',
+        'book_value'            => 'decimal:2',
+        'accumulated_depreciation' => 'decimal:2',
+        'accumulated_impairment' => 'decimal:2',
+        'residual_value'        => 'decimal:2',
+        'useful_life_months'    => 'integer',
+        'useful_life_locked'    => 'boolean',
     ];
+
+    protected static function booted(): void
+    {
+        // Umur ekonomis ditetapkan sekali saat konversi; edit master tidak boleh mengubahnya.
+        static::updating(function (Asset $asset) {
+            if ($asset->useful_life_locked && $asset->isDirty('useful_life_months')) {
+                throw new RuntimeException(
+                    "Umur ekonomis aset {$asset->asset_code} terkunci setelah penetapan konversi."
+                );
+            }
+        });
+    }
 
     // ─── Relasi ───────────────────────────────────────────────
 

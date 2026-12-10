@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AcquisitionItem;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\ChartOfAccount;
@@ -42,6 +43,8 @@ class DepreciationFlowTest extends TestCase
             ]],
         ])->assertRedirect();
 
+        $this->convertItem($user->tenant_id, 'Tanah Gudang Cikarang', 1);
+
         // 2. Peralatan IT (declining_balance, 4 thn -> rate 50% -> 48jt * 50% / 12 = 2.000.000/bln)
         $itCategory = AssetCategory::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
@@ -62,6 +65,8 @@ class DepreciationFlowTest extends TestCase
             ]],
         ])->assertRedirect();
 
+        $this->convertItem($user->tenant_id, 'Server Rack Dell PowerEdge', 1);
+
         // 3. Peralatan dan Mesin (straight_line, 5 thn = 60 bln -> 60jt / 60 = 1.000.000/bln)
         $msnCategory = AssetCategory::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
@@ -81,6 +86,8 @@ class DepreciationFlowTest extends TestCase
                 'residual_value' => '0',
             ]],
         ])->assertRedirect();
+
+        $this->convertItem($user->tenant_id, 'Mesin Conveyor Sortir', 1);
 
         $itAsset = Asset::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
@@ -188,5 +195,19 @@ class DepreciationFlowTest extends TestCase
             'depreciation_amount'      => '150000.00',
             'accumulated_depreciation' => '43000000.00',
         ]);
+    }
+
+    private function convertItem(int $tenantId, string $itemName, int $quantity): void
+    {
+        $item = AcquisitionItem::withoutGlobalScopes()
+            ->where('item_name', $itemName)
+            ->whereHas('acquisition', fn ($query) => $query->where('tenant_id', $tenantId))
+            ->latest('acquisition_item_id')
+            ->firstOrFail();
+
+        $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
+            'quantity'  => $quantity,
+            'condition' => 'new',
+        ])->assertSessionHasNoErrors();
     }
 }

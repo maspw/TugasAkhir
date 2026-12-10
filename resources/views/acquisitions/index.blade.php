@@ -13,6 +13,7 @@
         ];
         $statusLabels = [
             'paid'           => ['label' => 'Lunas', 'class' => 'bg-emerald-50 text-emerald-700 border-emerald-200'],
+            'partial'        => ['label' => 'Dibayar Sebagian', 'class' => 'bg-amber-50 text-[#b45309] border-amber-200'],
             'unpaid'         => ['label' => 'Belum Lunas', 'class' => 'bg-rose-50 text-[#e11d48] border-rose-200'],
             'not_applicable' => ['label' => 'N/A', 'class' => 'bg-[#f5f5f5] text-[#525252] border-[#e5e5e5]'],
         ];

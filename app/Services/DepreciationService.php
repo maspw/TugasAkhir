@@ -194,8 +194,9 @@ class DepreciationService
                 ]);
 
                 $asset->update([
-                    'book_value' => $item['new_book_value'],
-                    'status'     => $item['will_fully_depreciate'] ? 'fully_depreciated' : 'active',
+                    'book_value'               => $item['new_book_value'],
+                    'accumulated_depreciation' => $item['accumulated_depreciation'],
+                    'status'                   => $item['will_fully_depreciate'] ? 'fully_depreciated' : 'active',
                 ]);
             }
 
@@ -210,14 +211,19 @@ class DepreciationService
     private function calculateItems(Collection $assets): Collection
     {
         return $assets->map(function (Asset $asset) {
-            $usefulLifeYears = max((int) ($asset->category?->useful_life_years ?? 1), 1);
+            // Umur ekonomi per unit (hasil penetapan konversi) mengalahkan default kategori.
+            $lifeMonths = $asset->useful_life_months
+                ? max(1, (int) $asset->useful_life_months)
+                : max(1, (int) ($asset->category?->useful_life_years ?? 1) * 12);
+
+            $usefulLifeYears = $lifeMonths / 12;
             $acquisitionCost = (float) $asset->acquisition_cost;
             $bookValue = (float) $asset->book_value;
             $residualValue = (float) $asset->residual_value;
 
             $method = $asset->depreciation_method ?? $asset->category?->depreciation_method ?? 'straight_line';
             $elapsedMonths = $asset->depreciations->count();
-            $remainingMonths = max(1, ($usefulLifeYears * 12) - $elapsedMonths);
+            $remainingMonths = max(1, $lifeMonths - $elapsedMonths);
 
             $decliningRatePercent = null;
 

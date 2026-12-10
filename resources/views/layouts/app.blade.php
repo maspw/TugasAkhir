@@ -104,18 +104,34 @@
                             </li>
                             <li>
                                 <a href="{{ route('assets.index') }}"
-                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('assets.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('assets.index') || request()->routeIs('assets.show') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
                                     <span class="flex items-center gap-2">
                                         <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
                                         </svg>
                                         Daftar Aset Tetap
                                     </span>
-                                    @if(request()->routeIs('assets.*'))
+                                    @if(request()->routeIs('assets.index') || request()->routeIs('assets.show'))
                                         <span class="w-1.5 h-1.5 rounded-full bg-[#432dd7]"></span>
                                     @endif
                                 </a>
                             </li>
+                            @if(in_array($user?->role ?? null, ['admin', 'staff_aset'], true))
+                            <li>
+                                <a href="{{ route('assets.import.index') }}"
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('assets.import.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
+                                    <span class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                                        </svg>
+                                        Impor Aset Lama
+                                    </span>
+                                    @if(request()->routeIs('assets.import.*'))
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#432dd7]"></span>
+                                    @endif
+                                </a>
+                            </li>
+                            @endif
                             @if(($user?->role ?? null) === 'admin')
                             <li>
                                 <a href="{{ route('master.users.index') }}"
@@ -154,6 +170,38 @@
                                     @endif
                                 </a>
                             </li>
+                            @if(in_array($user?->role, ['admin', 'staff_aset'], true))
+                            <li>
+                                <a href="{{ route('vendor-payments.index') }}"
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('vendor-payments.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
+                                    <span class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        Pembayaran Pemasok
+                                    </span>
+                                    @if(request()->routeIs('vendor-payments.*'))
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#432dd7]"></span>
+                                    @endif
+                                </a>
+                            </li>
+                            @endif
+                            @if(in_array($user?->role, ['admin', 'staff_aset'], true))
+                            <li>
+                                <a href="{{ route('conversions.index') }}"
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('conversions.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
+                                    <span class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M7.5 21L3 16.5m0 0L7.5 12M3 16.5h13.5m0-13.5L21 7.5m0 0L16.5 12M21 7.5H7.5" />
+                                        </svg>
+                                        Konversi &amp; Penetapan
+                                    </span>
+                                    @if(request()->routeIs('conversions.*'))
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#432dd7]"></span>
+                                    @endif
+                                </a>
+                            </li>
+                            @endif
                             <li>
                                 <a href="{{ route('depreciations.index') }}"
                                    class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('depreciations.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">

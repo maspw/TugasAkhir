@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class AcquisitionItem extends Model
 {
@@ -38,9 +38,14 @@ class AcquisitionItem extends Model
         return $this->belongsTo(AssetCategory::class, 'category_id', 'category_id');
     }
 
-    public function asset(): HasOne
+    public function assets(): HasMany
     {
-        return $this->hasOne(Asset::class, 'acquisition_item_id', 'acquisition_item_id');
+        return $this->hasMany(Asset::class, 'acquisition_item_id', 'acquisition_item_id');
+    }
+
+    public function consumableItems(): HasMany
+    {
+        return $this->hasMany(ConsumableItem::class, 'acquisition_item_id', 'acquisition_item_id');
     }
 
     // ─── Helper ───────────────────────────────────────────────
@@ -48,6 +53,11 @@ class AcquisitionItem extends Model
     public function isFixedAsset(): bool
     {
         return $this->item_type === 'fixed_asset';
+    }
+
+    public function remainingQty(): int
+    {
+        return max(0, (int) $this->quantity - (int) $this->converted_qty);
     }
 
     public function lineTotal(): float

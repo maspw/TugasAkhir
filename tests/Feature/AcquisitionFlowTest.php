@@ -45,7 +45,6 @@ class AcquisitionFlowTest extends TestCase
                 'category_id' => $category->category_id,
                 'quantity' => 1,
                 'unit_cost' => '250000000',
-                'converted_qty' => 1,
             ]],
         ]);
 
@@ -65,13 +64,25 @@ class AcquisitionFlowTest extends TestCase
         $item = $acquisition->items()->firstOrFail();
         $this->assertSame('fixed_asset', $item->item_type);
         $this->assertSame(1, $item->quantity);
-        $this->assertSame(1, $item->converted_qty);
+        $this->assertSame(0, $item->converted_qty);
+
+        // Aset fisik belum terbentuk sampai unit dikonversi.
+        $this->assertSame(0, Asset::withoutGlobalScopes()
+            ->where('acquisition_item_id', $item->acquisition_item_id)
+            ->count());
+
+        $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
+            'quantity'  => 1,
+            'condition' => 'new',
+        ])->assertRedirect();
 
         $asset = Asset::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
             ->where('asset_name', 'Truk Logistik Test')
             ->firstOrFail();
 
+        $item->refresh();
+        $this->assertSame(1, $item->converted_qty);
         $this->assertMatchesRegularExpression('/^AST-[A-Z]{3}-2026-\d{4}$/', $asset->asset_code);
         $this->assertEquals('250000000.00', $asset->book_value);
         $this->assertSame('active', $asset->status);
