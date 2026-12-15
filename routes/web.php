@@ -4,10 +4,13 @@ use App\Http\Controllers\AcquisitionController;
 use App\Http\Controllers\AcquisitionConversionController;
 use App\Http\Controllers\AssetCategoryController;
 use App\Http\Controllers\AssetController;
+use App\Http\Controllers\AssetDisposalController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChartOfAccountController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationController;
+use App\Http\Controllers\ImpairmentController;
+use App\Http\Controllers\ImpairmentReversalController;
 use App\Http\Controllers\LegacyAssetImportController;
 use App\Http\Controllers\PostAcquisitionCostController;
 use App\Http\Controllers\ReportController;
@@ -111,4 +114,21 @@ Route::middleware('auth')->group(function () {
         Route::get('asset-card', [ReportController::class, 'assetCard'])->name('asset-card');
         Route::get('asset-card/export', [ReportController::class, 'exportAssetCardCsv'])->name('asset-card.export');
     });
+
+    Route::get('impairments', [ImpairmentController::class, 'index'])->name('impairments.index');
+    Route::get('impairment-reversals', [ImpairmentReversalController::class, 'index'])->name('impairment-reversals.index');
+    Route::get('disposals', [AssetDisposalController::class, 'index'])->name('disposals.index');
+
+    Route::middleware('role:admin,staff_aset')->group(function () {
+        Route::get('impairments/create', [ImpairmentController::class, 'create'])->name('impairments.create');
+        Route::post('impairments', [ImpairmentController::class, 'store'])->name('impairments.store');
+        Route::get('impairment-reversals/create', [ImpairmentReversalController::class, 'create'])->name('impairment-reversals.create');
+        Route::post('impairment-reversals', [ImpairmentReversalController::class, 'store'])->name('impairment-reversals.store');
+        Route::get('disposals/create', [AssetDisposalController::class, 'create'])->name('disposals.create');
+        Route::post('disposals', [AssetDisposalController::class, 'store'])->name('disposals.store');
+    });
+
+    Route::get('disposals/{disposal}', [AssetDisposalController::class, 'show'])
+        ->whereNumber('disposal')
+        ->name('disposals.show');
 });

@@ -7,6 +7,7 @@ use App\Models\AssetCategory;
 use App\Models\AssetDisposal;
 use App\Models\Depreciation;
 use App\Models\Impairment;
+use App\Models\ImpairmentReversal;
 use App\Models\PostAcquisitionCost;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -298,17 +299,44 @@ class ReportController extends Controller
                 });
         }
 
+        // 4b. Pembalikan Penurunan Nilai (PSAK 48)
+        if (Schema::hasTable('impairment_reversals')) {
+            ImpairmentReversal::where('asset_id', $asset->asset_id)
+                ->orderBy('reversal_date')
+                ->get()
+                ->each(function (ImpairmentReversal $rev) use ($events) {
+                    $events->push([
+                        'sort_date' => $rev->reversal_date->copy()->startOfDay(),
+                        'priority' => 2,
+                        'period' => $rev->reversal_date->format('Y-m'),
+                        'description' => 'Pembalikan Penurunan Nilai (PSAK 48)',
+                        'type' => 'impairment',
+                        'cash_out' => 0.0,
+                        'depreciation_amount' => 0.0,
+                        'accumulated_depreciation_value' => null,
+                        'accumulated_impairment_delta' => -((float) $rev->reversal_amount),
+                    ]);
+                });
+        }
+
         // 5. Pelepasan Aset (Disposal)
         if (Schema::hasTable('asset_disposals')) {
             AssetDisposal::where('asset_id', $asset->asset_id)
                 ->orderBy('disposal_date')
                 ->get()
                 ->each(function (AssetDisposal $disposal) use ($events) {
+                    $typeLabel = match ($disposal->disposal_type) {
+                        'sale' => 'Sale',
+                        'write_off' => 'Write-Off',
+                        'trade_in' => 'Trade-In',
+                        default => ucfirst((string) $disposal->disposal_type),
+                    };
+
                     $events->push([
                         'sort_date' => $disposal->disposal_date->copy()->startOfDay(),
                         'priority' => 4,
                         'period' => $disposal->disposal_date->format('Y-m'),
-                        'description' => 'Pelepasan Aset (Disposal)',
+                        'description' => "Pelepasan Aset ({$typeLabel})",
                         'type' => 'disposal',
                         'cash_out' => 0.0,
                         'depreciation_amount' => 0.0,
