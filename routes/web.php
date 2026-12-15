@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AccountingReportController;
 use App\Http\Controllers\AcquisitionController;
 use App\Http\Controllers\AcquisitionConversionController;
 use App\Http\Controllers\AssetCategoryController;
@@ -9,20 +10,27 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ChartOfAccountController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DepreciationController;
+use App\Http\Controllers\EacReplacementController;
+use App\Http\Controllers\ExecutiveDashboardController;
 use App\Http\Controllers\ImpairmentController;
 use App\Http\Controllers\ImpairmentReversalController;
 use App\Http\Controllers\LegacyAssetImportController;
 use App\Http\Controllers\PostAcquisitionCostController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SalvagePredictionController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VendorPaymentController;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
-    return Auth::check()
-        ? redirect()->route('dashboard')
-        : redirect()->route('login');
+    if (! Auth::check()) {
+        return redirect()->route('login');
+    }
+
+    return Auth::user()?->role === 'pimpinan'
+        ? redirect()->route('executive.dashboard')
+        : redirect()->route('dashboard');
 });
 
 Route::middleware('guest')->group(function () {
@@ -34,6 +42,11 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    Route::middleware('role:admin,pimpinan')->group(function () {
+        Route::get('executive-dashboard', [ExecutiveDashboardController::class, 'index'])
+            ->name('executive.dashboard');
+    });
 
     Route::prefix('master')->name('master.')->group(function () {
         Route::resource('categories', AssetCategoryController::class)
@@ -115,6 +128,11 @@ Route::middleware('auth')->group(function () {
         Route::get('asset-card/export', [ReportController::class, 'exportAssetCardCsv'])->name('asset-card.export');
     });
 
+    Route::prefix('accounting')->name('accounting.')->middleware('role:admin,staff_aset,pimpinan')->group(function () {
+        Route::get('journals', [AccountingReportController::class, 'journals'])->name('journals');
+        Route::get('ledger', [AccountingReportController::class, 'ledger'])->name('ledger');
+    });
+
     Route::get('impairments', [ImpairmentController::class, 'index'])->name('impairments.index');
     Route::get('impairment-reversals', [ImpairmentReversalController::class, 'index'])->name('impairment-reversals.index');
     Route::get('disposals', [AssetDisposalController::class, 'index'])->name('disposals.index');
@@ -131,4 +149,31 @@ Route::middleware('auth')->group(function () {
     Route::get('disposals/{disposal}', [AssetDisposalController::class, 'show'])
         ->whereNumber('disposal')
         ->name('disposals.show');
+
+    Route::prefix('predictions')->name('predictions.')->group(function () {
+        Route::middleware('role:admin,staff_aset,pimpinan')->group(function () {
+            Route::get('salvage', [SalvagePredictionController::class, 'index'])->name('salvage.index');
+            Route::get('salvage/{salvagePrediction}', [SalvagePredictionController::class, 'show'])
+                ->whereNumber('salvagePrediction')
+                ->name('salvage.show');
+        });
+
+        Route::middleware('role:admin,staff_aset')->group(function () {
+            Route::post('salvage', [SalvagePredictionController::class, 'store'])->name('salvage.store');
+        });
+    });
+
+    Route::prefix('recommendations')->name('recommendations.')->group(function () {
+        Route::middleware('role:admin,staff_aset,pimpinan')->group(function () {
+            Route::get('eac', [EacReplacementController::class, 'index'])->name('eac.index');
+            Route::get('eac/{recommendation}', [EacReplacementController::class, 'show'])
+                ->whereNumber('recommendation')
+                ->name('eac.show');
+        });
+
+        Route::middleware('role:admin,staff_aset')->group(function () {
+            Route::get('eac/create', [EacReplacementController::class, 'create'])->name('eac.create');
+            Route::post('eac', [EacReplacementController::class, 'store'])->name('eac.store');
+        });
+    });
 });
