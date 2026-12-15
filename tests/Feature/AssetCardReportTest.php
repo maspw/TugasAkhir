@@ -163,4 +163,37 @@ class AssetCardReportTest extends TestCase
             'status'              => 'active',
         ]);
     }
+
+    public function test_asset_card_displays_next_month_estimate_using_book_value_for_double_declining(): void
+    {
+        $category = AssetCategory::withoutGlobalScopes()->create([
+            'tenant_id'           => $this->tenant->tenant_id,
+            'category_code'       => 'IT',
+            'category_name'       => 'Peralatan IT',
+            'useful_life_years'   => 4,
+            'depreciation_method' => 'declining_balance',
+            'is_depreciable'      => true,
+            'asset_account_code'  => '1-2100',
+        ]);
+
+        // Aset DDB 4 tahun (50%/thn): acquisition_cost = 24.000.000, book_value = 23.000.000
+        // Estimasi bulan berikutnya = 23.000.000 * 50% / 12 = 958.333,33 -> Rp 958.333
+        $asset = Asset::withoutGlobalScopes()->create([
+            'tenant_id'           => $this->tenant->tenant_id,
+            'category_id'         => $category->category_id,
+            'asset_code'          => 'AST-IT-2026-8801',
+            'asset_name'          => 'Server DDB Kartu Aset',
+            'acquisition_date'    => '2026-10-01',
+            'acquisition_cost'    => 24000000.00,
+            'book_value'          => 23000000.00,
+            'residual_value'      => 0.00,
+            'depreciation_method' => 'declining_balance',
+            'status'              => 'active',
+        ]);
+
+        $this->get(route('reports.asset-card', ['asset_id' => $asset->asset_id]))
+            ->assertOk()
+            ->assertSee('Estimasi Beban Bulan Berikutnya (Rp)')
+            ->assertSee('Rp 958.333');
+    }
 }

@@ -34,11 +34,16 @@ class AcquisitionFlowTest extends TestCase
             ->where('tenant_id', $user->tenant_id)
             ->firstOrFail();
 
+        $latestClosed = app(\App\Services\PeriodLockService::class)->getLatestClosedPeriod($user->tenant_id);
+        $acquisitionDate = $latestClosed
+            ? \Carbon\Carbon::createFromFormat('Y-m', $latestClosed)->addMonth()->startOfMonth()->toDateString()
+            : '2026-11-30';
+
         $response = $this->post('/acquisitions', [
             'source_type' => 'cash',
             'invoice_no' => 'INV-UI-TEST-0001',
             'vendor_name' => 'PT Otomotif Nusantara',
-            'acquisition_date' => '2026-11-30',
+            'acquisition_date' => $acquisitionDate,
             'items' => [[
                 'item_type' => 'fixed_asset',
                 'item_name' => 'Truk Logistik Test',
@@ -83,7 +88,8 @@ class AcquisitionFlowTest extends TestCase
 
         $item->refresh();
         $this->assertSame(1, $item->converted_qty);
-        $this->assertMatchesRegularExpression('/^AST-[A-Z]{3}-2026-\d{4}$/', $asset->asset_code);
+        $year = substr($acquisitionDate, 0, 4);
+        $this->assertMatchesRegularExpression("/^AST-[A-Z]{3}-{$year}-\d{4}$/", $asset->asset_code);
         $this->assertEquals('250000000.00', $asset->book_value);
         $this->assertSame('active', $asset->status);
         $this->assertSame($item->acquisition_item_id, $asset->acquisition_item_id);

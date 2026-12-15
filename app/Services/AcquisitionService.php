@@ -49,6 +49,8 @@ class AcquisitionService
             $sourceType = (string) ($data['source_type'] ?? '');
             $this->assertHeaderPayload($sourceType, $data);
 
+            app(PeriodLockService::class)->ensurePeriodOpen($tenantId, $data['acquisition_date']);
+
             $resolvedItems = $this->resolveItems($data['items'] ?? []);
 
             if ($resolvedItems->isEmpty()) {

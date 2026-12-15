@@ -2,13 +2,16 @@
 
 namespace App\Services;
 
+use App\Models\AcquisitionItem;
 use App\Models\Asset;
 use App\Models\ChartOfAccount;
 use App\Models\Depreciation;
 use App\Models\JournalDetail;
 use App\Models\JournalHeader;
 use Carbon\Carbon;
+use DomainException;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -94,7 +97,10 @@ class DepreciationService
             ]);
         }
 
-        return DB::transaction(function () use ($tenantId, $period) {
+        $this->ensureNoUnconvertedFixedAssets($tenantId, $period);
+
+        return Cache::lock("depreciation:{$tenantId}:{$period}", 15)->block(5, function () use ($tenantId, $period) {
+            return DB::transaction(function () use ($tenantId, $period) {
             $assets = Asset::withoutGlobalScopes()
                 ->with(['category', 'depreciations' => function ($q) {
                     $q->withoutGlobalScopes()->orderBy('depreciation_id');
@@ -201,7 +207,46 @@ class DepreciationService
             }
 
             return $journalHeader;
+            });
         });
+    }
+
+    /**
+     * Pre-Close Unconverted Fixed Assets Gate:
+     * Blokir tutup buku jika masih ada item fixed_asset pada faktur s.d. akhir periode yang belum dikonversi penuh.
+     *
+     * @throws DomainException
+     */
+    private function ensureNoUnconvertedFixedAssets(int $tenantId, string $period): void
+    {
+        $periodEnd = Carbon::createFromFormat('Y-m', $period)->endOfMonth()->toDateString();
+
+        $unconverted = AcquisitionItem::query()
+            ->join('acquisitions', 'acquisition_items.acquisition_id', '=', 'acquisitions.acquisition_id')
+            ->where('acquisitions.tenant_id', $tenantId)
+            ->where('acquisition_items.item_type', 'fixed_asset')
+            ->whereDate('acquisitions.acquisition_date', '<=', $periodEnd)
+            ->whereColumn('acquisition_items.converted_qty', '<', 'acquisition_items.quantity')
+            ->get([
+                'acquisitions.invoice_no',
+                'acquisition_items.item_name',
+                'acquisition_items.quantity',
+                'acquisition_items.converted_qty',
+            ]);
+
+        if ($unconverted->isNotEmpty()) {
+            $details = $unconverted->map(fn ($row) => sprintf(
+                '%s (%s: %d/%d unit)',
+                $row->invoice_no ?: 'Tanpa Faktur',
+                $row->item_name,
+                $row->converted_qty,
+                $row->quantity
+            ))->implode('; ');
+
+            throw new DomainException(
+                "Tutup buku periode {$period} diblokir: masih ada aset tetap yang belum dikonversi penuh ke register aset: {$details}."
+            );
+        }
     }
 
     /**
@@ -227,18 +272,12 @@ class DepreciationService
 
             $decliningRatePercent = null;
 
-            if ($method === 'declining_balance') {
+            if (in_array($method, ['declining_balance', 'double_declining'], true)) {
                 $rate = 2 / $usefulLifeYears;
                 $decliningRatePercent = round($rate * 100, 2);
 
-                // Nilai buku pada awal tahun berjalan aset (kelipatan 12 bulan)
-                $currentYearElapsed = $elapsedMonths % 12;
-                $currentYearSum = $currentYearElapsed > 0
-                    ? (float) $asset->depreciations->slice(-$currentYearElapsed)->sum('depreciation_amount')
-                    : 0.0;
-
-                $baseYearBookValue = $bookValue + $currentYearSum;
-                $monthly = ($baseYearBookValue * $rate) / 12;
+                // Basis pengali wajib menggunakan Nilai Buku (book_value) saat ini
+                $monthly = ($bookValue * $rate) / 12;
             } else {
                 // Garis Lurus Prospektif
                 $monthly = ($bookValue - $residualValue) / $remainingMonths;

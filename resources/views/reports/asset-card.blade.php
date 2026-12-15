@@ -243,7 +243,7 @@
                         <dd class="text-[13px] font-mono tabular-nums text-[#171717] text-right">Rp {{ number_format($identity['residual_value'], 0, ',', '.') }}</dd>
                     </div>
                     <div class="flex items-start justify-between gap-4 py-2.5">
-                        <dt class="text-[12px] font-medium text-[#737373]">Estimasi Beban / Bulan (Rp)</dt>
+                        <dt class="text-[12px] font-medium text-[#737373]">Estimasi Beban Bulan Berikutnya (Rp)</dt>
                         <dd class="text-[13px] font-mono tabular-nums text-[#171717] text-right">Rp {{ number_format($identity['monthly_estimate'], 0, ',', '.') }}</dd>
                     </div>
                 </dl>

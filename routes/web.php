@@ -59,7 +59,7 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::resource('assets', AssetController::class)
-        ->only(['index', 'show']);
+        ->only(['index', 'show', 'update']);
 
     Route::resource('acquisitions', AcquisitionController::class)
         ->only(['index', 'create', 'store', 'show']);

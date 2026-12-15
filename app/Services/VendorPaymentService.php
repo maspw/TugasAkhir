@@ -72,6 +72,8 @@ class VendorPaymentService
             $cashAccount = $this->account(self::CASH_ACCOUNT);
             $paymentDate = Carbon::parse($data['payment_date']);
 
+            app(PeriodLockService::class)->ensurePeriodOpen($tenantId, $paymentDate);
+
             $journal = JournalHeader::create([
                 'tenant_id'        => $tenantId,
                 'no_ref'           => $this->generateJournalRef($paymentDate),

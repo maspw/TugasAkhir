@@ -23,6 +23,7 @@ class DepreciationFlowTest extends TestCase
         // Ikuti batas tutup buku tenant agar test tidak bergantung pada riwayat penyusutan yang sudah terposting.
         $period = app(DepreciationService::class)->minimumPeriod($user->tenant_id);
         $nextPeriod = \Carbon\Carbon::createFromFormat('Y-m', $period)->addMonthNoOverflow()->format('Y-m');
+        $acqDate = \Carbon\Carbon::createFromFormat('Y-m', $period)->startOfMonth()->toDateString();
 
         // 1. Tanah (non-depreciable) -> tidak boleh muncul di preview/posting penyusutan
         $landCategory = AssetCategory::withoutGlobalScopes()
@@ -33,7 +34,7 @@ class DepreciationFlowTest extends TestCase
         $this->post('/acquisitions', [
             'source_type'      => 'cash',
             'vendor_name'      => 'PT Kawasan Industri',
-            'acquisition_date' => '2026-11-30',
+            'acquisition_date' => $acqDate,
             'items'            => [[
                 'item_type'   => 'fixed_asset',
                 'item_name'   => 'Tanah Gudang Cikarang',
@@ -54,7 +55,7 @@ class DepreciationFlowTest extends TestCase
         $this->post('/acquisitions', [
             'source_type'      => 'cash',
             'vendor_name'      => 'PT Tech Indonesia',
-            'acquisition_date' => '2026-11-30',
+            'acquisition_date' => $acqDate,
             'items'            => [[
                 'item_type'     => 'fixed_asset',
                 'item_name'     => 'Server Rack Dell PowerEdge',
@@ -76,7 +77,7 @@ class DepreciationFlowTest extends TestCase
         $this->post('/acquisitions', [
             'source_type'      => 'credit',
             'vendor_name'      => 'PT Mesin Industri',
-            'acquisition_date' => '2026-11-30',
+            'acquisition_date' => $acqDate,
             'items'            => [[
                 'item_type'     => 'fixed_asset',
                 'item_name'     => 'Mesin Conveyor Sortir',

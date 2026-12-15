@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Asset;
 use App\Models\AssetCategory;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class AssetController extends Controller
@@ -43,5 +45,53 @@ class AssetController extends Controller
         ]);
 
         return view('assets.show', compact('asset'));
+    }
+
+    public function update(Request $request, Asset $asset): RedirectResponse
+    {
+        $tenantId = auth()->user()->tenant_id;
+        abort_if((int) $asset->tenant_id !== (int) $tenantId, 403);
+
+        $isLocked = $asset->depreciations()->exists() || $asset->acquisition_item_id !== null;
+
+        if ($isLocked) {
+            $lockedFields = [];
+
+            if ($request->has('acquisition_cost') && round((float) $request->input('acquisition_cost'), 2) !== round((float) $asset->acquisition_cost, 2)) {
+                $lockedFields['acquisition_cost'] = 'Harga perolehan tidak dapat diubah setelah aset disusutkan atau dikonversi dari faktur.';
+            }
+
+            if ($request->has('residual_value') && round((float) $request->input('residual_value'), 2) !== round((float) $asset->residual_value, 2)) {
+                $lockedFields['residual_value'] = 'Nilai residu tidak dapat diubah setelah aset disusutkan atau dikonversi dari faktur.';
+            }
+
+            if ($request->has('salvage_value') && round((float) $request->input('salvage_value'), 2) !== round((float) $asset->residual_value, 2)) {
+                $lockedFields['salvage_value'] = 'Nilai residu tidak dapat diubah setelah aset disusutkan atau dikonversi dari faktur.';
+            }
+
+            if ($request->has('useful_life_months') && (int) $request->input('useful_life_months') !== (int) $asset->useful_life_months) {
+                $lockedFields['useful_life_months'] = 'Umur ekonomis tidak dapat diubah setelah aset disusutkan atau dikonversi dari faktur.';
+            }
+
+            if ($request->has('depreciation_method') && $request->input('depreciation_method') !== $asset->depreciation_method) {
+                $lockedFields['depreciation_method'] = 'Metode penyusutan tidak dapat diubah setelah aset disusutkan atau dikonversi dari faktur.';
+            }
+
+            if ($lockedFields !== []) {
+                throw ValidationException::withMessages($lockedFields);
+            }
+        }
+
+        $validated = $request->validate([
+            'asset_name' => ['sometimes', 'required', 'string', 'max:150'],
+        ]);
+
+        if (isset($validated['asset_name'])) {
+            $asset->update(['asset_name' => trim($validated['asset_name'])]);
+        }
+
+        return redirect()
+            ->route('assets.show', $asset->asset_id)
+            ->with('success', 'Metadata aset berhasil diperbarui.');
     }
 }

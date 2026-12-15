@@ -26,11 +26,11 @@ class ReportController extends Controller
         try {
             $filters = $request->validate([
                 'category_id' => ['nullable', 'integer'],
-                'start_date'  => ['nullable', 'date'],
-                'end_date'    => ['nullable', 'date', 'after_or_equal:start_date'],
+                'start_date' => ['nullable', 'date'],
+                'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             ], [
                 'start_date.date' => 'Tanggal mulai tidak valid.',
-                'end_date.date'   => 'Tanggal akhir tidak valid.',
+                'end_date.date' => 'Tanggal akhir tidak valid.',
                 'end_date.after_or_equal' => 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.',
             ]);
         } catch (ValidationException $e) {
@@ -85,16 +85,16 @@ class ReportController extends Controller
         $summary = $timeline ? $this->summaryAfterFilter($rows, $opening) : null;
 
         return view('reports.asset-card', [
-            'categories'     => $categories,
-            'assets'         => $assets,
-            'asset'          => $asset,
-            'rows'           => $rows,
-            'opening'        => $opening,
-            'summary'        => $summary,
-            'identity'       => $asset ? $this->buildIdentity($asset) : null,
+            'categories' => $categories,
+            'assets' => $assets,
+            'asset' => $asset,
+            'rows' => $rows,
+            'opening' => $opening,
+            'summary' => $summary,
+            'identity' => $asset ? $this->buildIdentity($asset) : null,
             'categoryFilter' => $categoryFilter,
-            'startDate'      => $startDate,
-            'endDate'        => $endDate,
+            'startDate' => $startDate,
+            'endDate' => $endDate,
         ]);
     }
 
@@ -106,18 +106,18 @@ class ReportController extends Controller
         try {
             $filters = $request->validate([
                 'category_id' => ['nullable', 'integer'],
-                'start_date'  => ['nullable', 'date'],
-                'end_date'    => ['nullable', 'date', 'after_or_equal:start_date'],
+                'start_date' => ['nullable', 'date'],
+                'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
             ], [
                 'start_date.date' => 'Tanggal mulai tidak valid.',
-                'end_date.date'   => 'Tanggal akhir tidak valid.',
+                'end_date.date' => 'Tanggal akhir tidak valid.',
                 'end_date.after_or_equal' => 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.',
             ]);
         } catch (ValidationException $e) {
             return redirect()
                 ->route('reports.asset-card', array_filter([
                     'category_id' => $request->query('category_id'),
-                    'asset_id'    => $request->query('asset_id'),
+                    'asset_id' => $request->query('asset_id'),
                 ]))
                 ->withErrors($e->errors());
         }
@@ -134,7 +134,7 @@ class ReportController extends Controller
         $opening = $this->openingBalanceBefore($timeline['rows'], $startDate);
         $summary = $this->summaryAfterFilter($rows, $opening);
         $identity = $this->buildIdentity($asset);
-        $filename = 'kartu-aset-' . preg_replace('/[^A-Za-z0-9\-_]/', '', $asset->asset_code) . '.csv';
+        $filename = 'kartu-aset-'.preg_replace('/[^A-Za-z0-9\-_]/', '', $asset->asset_code).'.csv';
 
         return response()->streamDownload(function () use ($identity, $rows, $opening, $summary, $startDate, $endDate) {
             $handle = fopen('php://output', 'w');
@@ -152,16 +152,16 @@ class ReportController extends Controller
             fputcsv($handle, ['Masa Manfaat', $identity['useful_life_label']]);
             fputcsv($handle, ['Nilai Perolehan (Rp)', $identity['acquisition_cost']]);
             fputcsv($handle, ['Nilai Residu (Rp)', $identity['residual_value']]);
-            fputcsv($handle, ['Estimasi Beban / Bulan (Rp)', $identity['monthly_estimate']]);
+            fputcsv($handle, ['Estimasi Beban Bulan Berikutnya (Rp)', $identity['monthly_estimate']]);
 
             if ($startDate || $endDate) {
-                fputcsv($handle, ['Periode Laporan', ($startDate ?: 'Awal') . ' s/d ' . ($endDate ?: 'Akhir')]);
+                fputcsv($handle, ['Periode Laporan', ($startDate ?: 'Awal').' s/d '.($endDate ?: 'Akhir')]);
             }
 
             // Saldo awal = akumulasi seluruh mutasi sebelum start_date (tidak reset ke 0).
             if ($startDate) {
                 fputcsv($handle, []);
-                fputcsv($handle, ['SALDO AWAL SEBELUM ' . $startDate]);
+                fputcsv($handle, ['SALDO AWAL SEBELUM '.$startDate]);
                 fputcsv($handle, ['Harga Perolehan (Rp)', number_format($opening['acquisition_cost'], 2, ',', '.')]);
                 fputcsv($handle, ['Akumulasi Penyusutan (Rp)', number_format($opening['accumulated_depreciation'], 2, ',', '.')]);
                 fputcsv($handle, ['Akumulasi Impairment (Rp)', number_format($opening['accumulated_impairment'], 2, ',', '.')]);
@@ -222,15 +222,15 @@ class ReportController extends Controller
 
         // 1. Perolehan Awal
         $events->push([
-            'sort_date'  => $asset->acquisition_date->copy()->startOfDay(),
-            'priority'   => 0,
-            'period'     => $asset->acquisition_date->format('Y-m'),
+            'sort_date' => $asset->acquisition_date->copy()->startOfDay(),
+            'priority' => 0,
+            'period' => $asset->acquisition_date->format('Y-m'),
             'description' => 'Perolehan Awal Aset',
-            'type'       => 'acquisition',
-            'cash_out'   => 0.0,
+            'type' => 'acquisition',
+            'cash_out' => 0.0,
             'depreciation_amount' => 0.0,
             'accumulated_depreciation_value' => null,
-            'accumulated_impairment_delta'   => null,
+            'accumulated_impairment_delta' => null,
         ]);
 
         // 2. Kapitalisasi Biaya Pasca-Perolehan (CAPEX menambah nilai perolehan)
@@ -240,15 +240,15 @@ class ReportController extends Controller
                 ->startOfDay();
 
             $events->push([
-                'sort_date'  => $date,
-                'priority'   => 1,
-                'period'     => $date->format('Y-m'),
-                'description' => 'Kapitalisasi Biaya: ' . ($cost->description ?: 'Biaya Pasca-Perolehan'),
-                'type'       => 'capex',
-                'cash_out'   => (float) $cost->amount,
+                'sort_date' => $date,
+                'priority' => 1,
+                'period' => $date->format('Y-m'),
+                'description' => 'Kapitalisasi Biaya: '.($cost->description ?: 'Biaya Pasca-Perolehan'),
+                'type' => 'capex',
+                'cash_out' => (float) $cost->amount,
                 'depreciation_amount' => 0.0,
                 'accumulated_depreciation_value' => null,
-                'accumulated_impairment_delta'   => null,
+                'accumulated_impairment_delta' => null,
             ]);
         });
 
@@ -261,15 +261,15 @@ class ReportController extends Controller
                     $date = Carbon::createFromFormat('Y-m', $dep->period)->endOfMonth();
 
                     $events->push([
-                        'sort_date'  => $date->copy(),
-                        'priority'   => 3,
-                        'period'     => $dep->period,
+                        'sort_date' => $date->copy(),
+                        'priority' => 3,
+                        'period' => $dep->period,
                         'description' => null, // diisi urutan bulan saat rekonsiliasi saldo
-                        'type'       => 'depreciation',
-                        'cash_out'   => 0.0,
+                        'type' => 'depreciation',
+                        'cash_out' => 0.0,
                         'depreciation_amount' => (float) $dep->depreciation_amount,
                         'accumulated_depreciation_value' => (float) $dep->accumulated_depreciation,
-                        'accumulated_impairment_delta'   => null,
+                        'accumulated_impairment_delta' => null,
                     ]);
                 });
         }
@@ -283,17 +283,17 @@ class ReportController extends Controller
                     $loss = (float) $imp->impairment_loss;
 
                     $events->push([
-                        'sort_date'  => $imp->assessment_date->copy()->startOfDay(),
-                        'priority'   => 2,
-                        'period'     => $imp->assessment_date->format('Y-m'),
+                        'sort_date' => $imp->assessment_date->copy()->startOfDay(),
+                        'priority' => 2,
+                        'period' => $imp->assessment_date->format('Y-m'),
                         'description' => $loss < 0
                             ? 'Pembalikan Kerugian Impairment'
                             : 'Pengujian Impairment (PSAK 48)',
-                        'type'       => 'impairment',
-                        'cash_out'   => 0.0,
+                        'type' => 'impairment',
+                        'cash_out' => 0.0,
                         'depreciation_amount' => 0.0,
                         'accumulated_depreciation_value' => null,
-                        'accumulated_impairment_delta'   => $loss,
+                        'accumulated_impairment_delta' => $loss,
                     ]);
                 });
         }
@@ -305,15 +305,15 @@ class ReportController extends Controller
                 ->get()
                 ->each(function (AssetDisposal $disposal) use ($events) {
                     $events->push([
-                        'sort_date'  => $disposal->disposal_date->copy()->startOfDay(),
-                        'priority'   => 4,
-                        'period'     => $disposal->disposal_date->format('Y-m'),
+                        'sort_date' => $disposal->disposal_date->copy()->startOfDay(),
+                        'priority' => 4,
+                        'period' => $disposal->disposal_date->format('Y-m'),
                         'description' => 'Pelepasan Aset (Disposal)',
-                        'type'       => 'disposal',
-                        'cash_out'   => 0.0,
+                        'type' => 'disposal',
+                        'cash_out' => 0.0,
                         'depreciation_amount' => 0.0,
                         'accumulated_depreciation_value' => null,
-                        'accumulated_impairment_delta'   => null,
+                        'accumulated_impairment_delta' => null,
                     ]);
                 });
         }
@@ -347,7 +347,7 @@ class ReportController extends Controller
                         $accumulatedDepreciation,
                         (float) $event['accumulated_depreciation_value']
                     );
-                    $event['description'] = 'Penyusutan Bulan ke-' . $monthCounter;
+                    $event['description'] = 'Penyusutan Bulan ke-'.$monthCounter;
                     break;
             }
 
@@ -356,15 +356,15 @@ class ReportController extends Controller
                 : max(0.0, $acquisitionCost + $capitalizedCost - $accumulatedDepreciation - $accumulatedImpairment);
 
             $rows[] = [
-                'date'                     => $event['sort_date']->toDateString(),
-                'period'                   => $event['period'],
-                'description'             => $event['description'],
-                'acquisition_cost'        => round($acquisitionCost + $capitalizedCost, 2),
-                'depreciation_amount'     => round($event['depreciation_amount'], 2),
+                'date' => $event['sort_date']->toDateString(),
+                'period' => $event['period'],
+                'description' => $event['description'],
+                'acquisition_cost' => round($acquisitionCost + $capitalizedCost, 2),
+                'depreciation_amount' => round($event['depreciation_amount'], 2),
                 'accumulated_depreciation' => round($accumulatedDepreciation, 2),
-                'accumulated_impairment'  => round($accumulatedImpairment, 2),
-                'net_book_value'          => round($netBookValue, 2),
-                'is_disposal'             => $event['type'] === 'disposal',
+                'accumulated_impairment' => round($accumulatedImpairment, 2),
+                'net_book_value' => round($netBookValue, 2),
+                'is_disposal' => $event['type'] === 'disposal',
             ];
         }
 
@@ -380,33 +380,46 @@ class ReportController extends Controller
         $isDepreciable = (bool) ($category?->is_depreciable ?? false);
         $method = $asset->depreciation_method ?? $category?->depreciation_method;
         $years = (int) ($category?->useful_life_years ?? 0);
-        // acquisition_cost sudah mencakup kapitalisasi CapEx.
-        $costBasis = (float) $asset->acquisition_cost;
-        $months = $years * 12;
+        $months = $asset->useful_life_months
+            ? max(1, (int) $asset->useful_life_months)
+            : max(0, $years * 12);
 
         $methodLabel = match (true) {
             ! $isDepreciable => 'Tidak Disusutkan (Non-Depreciable)',
-            $method === 'declining_balance' => 'Saldo Menurun Ganda (Declining-Balance)',
+            in_array($method, ['declining_balance', 'double_declining'], true) => 'Saldo Menurun Ganda (Declining-Balance)',
             default => 'Garis Lurus (Straight-Line)',
         };
 
-        $monthlyEstimate = ($isDepreciable && $months > 0)
-            ? max(0.0, ($costBasis - (float) $asset->residual_value) / $months)
-            : 0.0;
+        $bookValue = (float) $asset->book_value;
+        $residualValue = (float) $asset->residual_value;
+
+        if ($asset->status !== 'active' || ! $isDepreciable || $months <= 0 || $bookValue <= $residualValue) {
+            $monthlyEstimate = 0.0;
+        } else {
+            if (in_array($method, ['declining_balance', 'double_declining'], true)) {
+                $rate = 2 / ($months / 12);
+                $calculated = ($bookValue * $rate) / 12;
+            } else {
+                $calculated = ((float) $asset->acquisition_cost - $residualValue) / $months;
+            }
+
+            $maxDepreciable = max(0.0, $bookValue - $residualValue);
+            $monthlyEstimate = min($calculated, $maxDepreciable);
+        }
 
         return [
-            'asset_code'          => $asset->asset_code,
-            'asset_name'          => $asset->asset_name,
-            'category_name'       => $category?->category_name ?? '—',
-            'location'            => $asset->getAttribute('location') ?: '—',
-            'acquisition_date'    => $asset->acquisition_date->locale('id')->translatedFormat('d F Y'),
-            'method_label'        => $methodLabel,
-            'useful_life_label'   => $isDepreciable
-                ? "{$years} Tahun (" . ($months) . ' Bulan)'
+            'asset_code' => $asset->asset_code,
+            'asset_name' => $asset->asset_name,
+            'category_name' => $category?->category_name ?? '—',
+            'location' => $asset->getAttribute('location') ?: '—',
+            'acquisition_date' => $asset->acquisition_date->locale('id')->translatedFormat('d F Y'),
+            'method_label' => $methodLabel,
+            'useful_life_label' => $isDepreciable
+                ? "{$years} Tahun (".($months).' Bulan)'
                 : '— (Tidak Disusutkan)',
-            'acquisition_cost'    => (float) $asset->acquisition_cost,
-            'residual_value'      => (float) $asset->residual_value,
-            'monthly_estimate'    => round($monthlyEstimate, 2),
+            'acquisition_cost' => (float) $asset->acquisition_cost,
+            'residual_value' => (float) $asset->residual_value,
+            'monthly_estimate' => round($monthlyEstimate, 2),
         ];
     }
 
@@ -438,11 +451,11 @@ class ReportController extends Controller
     private function openingBalanceBefore(array $rows, ?string $startDate): array
     {
         $empty = [
-            'has_history'               => false,
-            'acquisition_cost'          => 0.0,
-            'accumulated_depreciation'  => 0.0,
-            'accumulated_impairment'    => 0.0,
-            'net_book_value'            => 0.0,
+            'has_history' => false,
+            'acquisition_cost' => 0.0,
+            'accumulated_depreciation' => 0.0,
+            'accumulated_impairment' => 0.0,
+            'net_book_value' => 0.0,
         ];
 
         if (! $startDate) {
@@ -464,11 +477,11 @@ class ReportController extends Controller
         }
 
         return [
-            'has_history'               => true,
-            'acquisition_cost'          => (float) $last['acquisition_cost'],
-            'accumulated_depreciation'  => (float) $last['accumulated_depreciation'],
-            'accumulated_impairment'    => (float) $last['accumulated_impairment'],
-            'net_book_value'            => (float) $last['net_book_value'],
+            'has_history' => true,
+            'acquisition_cost' => (float) $last['acquisition_cost'],
+            'accumulated_depreciation' => (float) $last['accumulated_depreciation'],
+            'accumulated_impairment' => (float) $last['accumulated_impairment'],
+            'net_book_value' => (float) $last['net_book_value'],
         ];
     }
 
@@ -483,15 +496,15 @@ class ReportController extends Controller
 
             return [
                 'accumulated_depreciation' => (float) $last['accumulated_depreciation'],
-                'accumulated_impairment'   => (float) $last['accumulated_impairment'],
-                'net_book_value'           => (float) $last['net_book_value'],
+                'accumulated_impairment' => (float) $last['accumulated_impairment'],
+                'net_book_value' => (float) $last['net_book_value'],
             ];
         }
 
         return [
             'accumulated_depreciation' => (float) ($opening['accumulated_depreciation'] ?? 0.0),
-            'accumulated_impairment'   => (float) ($opening['accumulated_impairment'] ?? 0.0),
-            'net_book_value'           => (float) ($opening['net_book_value'] ?? 0.0),
+            'accumulated_impairment' => (float) ($opening['accumulated_impairment'] ?? 0.0),
+            'net_book_value' => (float) ($opening['net_book_value'] ?? 0.0),
         ];
     }
 }

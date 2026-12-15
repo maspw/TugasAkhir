@@ -45,6 +45,8 @@ class PostAcquisitionService
 
             $transactionDate = Carbon::parse($data['transaction_date']);
 
+            app(PeriodLockService::class)->ensurePeriodOpen($asset->tenant_id, $transactionDate);
+
             if ($transactionDate->lt($asset->acquisition_date)) {
                 throw new RuntimeException('Tanggal transaksi tidak boleh sebelum tanggal perolehan aset.');
             }
