@@ -34,7 +34,11 @@ class AuthController extends Controller
 
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'));
+            $targetRoute = Auth::user()?->role === 'pimpinan'
+                ? route('executive.dashboard')
+                : route('dashboard');
+
+            return redirect()->intended($targetRoute);
         }
 
         return back()->withErrors([

@@ -16,14 +16,30 @@ class SalvagePrediction extends Model
         'tenant_id',
         'asset_id',
         'prediction_date',
+        'age_months_projected',
+        'acquisition_cost_input',
+        'cumulative_opex_input',
+        'net_impairment_input',
         'predicted_salvage_value',
         'r_squared',
+        'rmse',
+        'sample_size',
+        'model_source',
+        'coefficients_json',
+        'created_by',
     ];
 
     protected $casts = [
         'prediction_date'         => 'date',
+        'age_months_projected'    => 'integer',
+        'acquisition_cost_input'  => 'decimal:2',
+        'cumulative_opex_input'   => 'decimal:2',
+        'net_impairment_input'    => 'decimal:2',
         'predicted_salvage_value' => 'decimal:2',
-        'r_squared'               => 'decimal:6',
+        'r_squared'               => 'decimal:4',
+        'rmse'                    => 'decimal:2',
+        'sample_size'             => 'integer',
+        'coefficients_json'       => 'array',
     ];
 
     // ─── Relasi ───────────────────────────────────────────────
@@ -36,5 +52,10 @@ class SalvagePrediction extends Model
     public function asset(): BelongsTo
     {
         return $this->belongsTo(Asset::class, 'asset_id', 'asset_id');
+    }
+
+    public function createdBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by', 'user_id');
     }
 }
