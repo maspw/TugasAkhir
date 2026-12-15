@@ -19,15 +19,22 @@ class Impairment extends Model
         'assessed_by_user_id',
         'assessment_date',
         'carrying_amount',
+        'fair_value_less_costs',
+        'value_in_use',
         'recoverable_amount',
         'impairment_loss',
+        'carrying_amount_after',
+        'reason',
     ];
 
     protected $casts = [
-        'assessment_date'    => 'date',
-        'carrying_amount'    => 'decimal:2',
-        'recoverable_amount' => 'decimal:2',
-        'impairment_loss'    => 'decimal:2',
+        'assessment_date'       => 'date',
+        'carrying_amount'       => 'decimal:2',
+        'fair_value_less_costs' => 'decimal:2',
+        'value_in_use'          => 'decimal:2',
+        'recoverable_amount'    => 'decimal:2',
+        'impairment_loss'       => 'decimal:2',
+        'carrying_amount_after' => 'decimal:2',
     ];
 
     // ─── Relasi ───────────────────────────────────────────────

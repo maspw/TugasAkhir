@@ -231,10 +231,32 @@
                                 </a>
                             </li>
                             <li>
-                                <span class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] text-[#737373] cursor-not-allowed">
-                                    <span>Penurunan Nilai (PSAK 48)</span>
-                                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#f5f5f5] border border-[#e5e5e5]">F3</span>
-                                </span>
+                                <a href="{{ route('impairments.index') }}"
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('impairments.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
+                                    <span class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 6L9 12.75l4.286-4.286a11.948 11.948 0 014.306 6.43l.776 2.898m0 0l3.182-5.511m-3.182 5.51l-5.511-3.181" />
+                                        </svg>
+                                        Penurunan Nilai (PSAK 48)
+                                    </span>
+                                    @if(request()->routeIs('impairments.*'))
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#432dd7]"></span>
+                                    @endif
+                                </a>
+                            </li>
+                            <li>
+                                <a href="{{ route('disposals.index') }}"
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('disposals.*') ? 'bg-[#ffffff] text-[#432dd7] border border-[#e5e5e5]' : 'text-[#525252] hover:bg-[#f5f5f5] hover:text-[#171717]' }}">
+                                    <span class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M14.74 9l-.346 9m-4.788 0L9.26 9m9.968-3.21c.342.052.682.107 1.022.166m-1.022-.165L18.16 19.673a2.25 2.25 0 01-2.244 2.077H8.084a2.25 2.25 0 01-2.244-2.077L4.772 5.79m14.456 0a48.108 48.108 0 00-3.478-.397m-12 .562c.34-.059.68-.114 1.022-.165m0 0a48.11 48.11 0 013.478-.397m7.5 0v-.916c0-1.18-.91-2.164-2.09-2.201a51.964 51.964 0 00-3.32 0c-1.18.037-2.09 1.022-2.09 2.201v.916m7.5 0a48.667 48.667 0 00-7.5 0" />
+                                        </svg>
+                                        Pelepasan Aset
+                                    </span>
+                                    @if(request()->routeIs('disposals.*'))
+                                        <span class="w-1.5 h-1.5 rounded-full bg-[#432dd7]"></span>
+                                    @endif
+                                </a>
                             </li>
                         </ul>
                     </div>
