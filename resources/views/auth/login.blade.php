@@ -3,28 +3,28 @@
 @section('title', 'Masuk Sistem')
 
 @section('content')
-<div class="min-h-screen flex items-center justify-center px-4 py-12 bg-[#fafafa]">
+<div class="min-h-screen flex items-center justify-center px-4 py-12 bg-paper">
     <div class="w-full max-w-[400px]">
         {{-- Brand Header --}}
         <div class="mb-6 flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-md bg-[#432dd7] flex items-center justify-center text-white font-mono text-xs font-semibold">
+            <div class="w-8 h-8 rounded-md bg-brand flex items-center justify-center text-white font-mono text-xs font-semibold">
                 AT
             </div>
             <div>
-                <h1 class="text-base font-semibold tracking-tight text-[#171717]">AsetTrack SIA</h1>
-                <p class="text-xs text-[#737373]">Multi-Tenant Fixed Asset Accounting</p>
+                <h1 class="text-base font-semibold tracking-tight text-onyx">AsetTrack SIA</h1>
+                <p class="text-xs text-slate">Multi-Tenant Fixed Asset Accounting</p>
             </div>
         </div>
 
         {{-- Login Card --}}
-        <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-6">
+        <div class="rounded-xl border border-mist bg-surface p-6">
             <div class="mb-5">
-                <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">Autentikasi Tenant</p>
-                <h2 class="mt-1 text-lg font-semibold tracking-[-0.01em] text-[#171717]">Masuk ke Workspace</h2>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate">Autentikasi Tenant</p>
+                <h2 class="mt-1 text-lg font-semibold tracking-[-0.01em] text-onyx">Masuk ke Workspace</h2>
             </div>
 
             @if($errors->any())
-                <div class="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-[#e11d48]">
+                <div class="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3 py-2.5 text-xs text-alert-crimson">
                     {{ $errors->first() }}
                 </div>
             @endif
@@ -33,7 +33,7 @@
                 @csrf
 
                 <div>
-                    <label for="email" class="block text-xs font-medium text-[#525252] mb-1.5">
+                    <label for="email" class="block text-xs font-medium text-iron mb-1.5">
                         Email Pengguna
                     </label>
                     <input id="email"
@@ -42,11 +42,11 @@
                            value="{{ old('email', 'akuntan@nusantara.test') }}"
                            required
                            autofocus
-                           class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm text-[#171717] placeholder:text-[#737373] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
+                           class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm text-onyx placeholder:text-slate focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
                 </div>
 
                 <div>
-                    <label for="password" class="block text-xs font-medium text-[#525252] mb-1.5">
+                    <label for="password" class="block text-xs font-medium text-iron mb-1.5">
                         Kata Sandi
                     </label>
                     <input id="password"
@@ -54,27 +54,27 @@
                            type="password"
                            required
                            placeholder="••••••••"
-                           class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm text-[#171717] placeholder:text-[#737373] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
+                           class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm text-onyx placeholder:text-slate focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
                 </div>
 
                 <div class="flex items-center justify-between pt-1">
-                    <label class="inline-flex items-center gap-2 text-xs text-[#525252] cursor-pointer">
-                        <input type="checkbox" name="remember" class="rounded border-[#e5e5e5] text-[#432dd7] focus:ring-[#a6a5fe]">
+                    <label class="inline-flex items-center gap-2 text-xs text-iron cursor-pointer">
+                        <input type="checkbox" name="remember" class="rounded border-mist text-brand focus:ring-brand-border">
                         Ingat sesi saya
                     </label>
                 </div>
 
                 <button type="submit"
-                        class="w-full rounded-md border border-[#a6a5fe] bg-[#d7defd] hover:bg-[#c6d2ff] px-4 py-2 text-sm font-medium text-[#0a0a0a] transition-colors cursor-pointer">
+                        class="w-full rounded-md bg-brand hover:bg-brand-hover px-4 py-2 text-sm font-medium text-white transition-colors cursor-pointer">
                     Masuk ke Workspace
                 </button>
             </form>
         </div>
 
         {{-- Demo Account Helper --}}
-        <div class="mt-4 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-4 py-3 text-xs text-[#525252]">
-            <p class="font-medium text-[#171717] mb-1">Akun Demo Bimbingan (PT Nusantara Logistik Tbk):</p>
-            <div class="space-y-1 font-mono text-[11px] text-[#737373]">
+        <div class="mt-4 rounded-md border border-mist bg-surface px-4 py-3 text-xs text-iron">
+            <p class="font-medium text-onyx mb-1">Akun Demo Bimbingan (PT Nusantara Logistik Tbk):</p>
+            <div class="space-y-1 font-mono text-[11px] text-slate">
                 <div class="flex items-center justify-between">
                     <span>admin@nusantara.test</span>
                     <span>password</span>

@@ -6,14 +6,14 @@
 @section('content')
 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
     <div>
-        <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">Auto-Jurnal Double-Entry</p>
-        <h1 class="mt-1 text-[24px] leading-[1.33] font-semibold tracking-[-0.02em] text-[#171717]">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate">Auto-Jurnal Double-Entry</p>
+        <h1 class="mt-1 text-[24px] leading-[1.33] font-semibold tracking-[-0.02em] text-onyx">
             Catat Pengeluaran Pasca-Perolehan
         </h1>
     </div>
 
     <a href="{{ route('post-acquisition-costs.index') }}"
-       class="inline-flex items-center gap-1.5 rounded-md border border-[#e5e5e5] bg-[#ffffff] hover:bg-[#f5f5f5] px-3.5 py-2 text-sm font-medium text-[#171717] transition-colors shrink-0">
+       class="inline-flex items-center gap-1.5 rounded-md border border-mist bg-surface hover:bg-fog px-3.5 py-2 text-sm font-medium text-onyx transition-colors shrink-0">
         &larr; Kembali ke Daftar
     </a>
 </div>
@@ -39,22 +39,22 @@
     {{-- KOLOM KIRI: Form --}}
     <form method="POST"
           action="{{ route('post-acquisition-costs.store') }}"
-          class="col-span-12 lg:col-span-7 rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-6 space-y-6">
+          class="col-span-12 lg:col-span-7 rounded-xl border border-mist bg-surface p-6 space-y-6">
         @csrf
 
         {{-- Section 1: Aset & Tanggal --}}
         <div>
-            <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-[#171717] pb-3 border-b border-[#e5e5e5]">
+            <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-onyx pb-3 border-b border-mist">
                 1. Aset &amp; Tanggal Transaksi
             </h2>
 
             <div class="mt-4 space-y-4">
                 <div>
-                    <label for="asset_id" class="block text-xs font-medium text-[#525252] mb-1.5">
-                        Aset Tetap Aktif <span class="text-[#e11d48]">*</span>
+                    <label for="asset_id" class="block text-xs font-medium text-iron mb-1.5">
+                        Aset Tetap Aktif <span class="text-alert-crimson">*</span>
                     </label>
                     <select id="asset_id" name="asset_id" x-model="assetId" required
-                            class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm text-[#171717] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
+                            class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm text-onyx focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
                         @foreach ($assets as $asset)
                             <option value="{{ $asset->asset_id }}">
                                 [{{ $asset->asset_code }}] - {{ $asset->asset_name }}
@@ -62,36 +62,36 @@
                         @endforeach
                     </select>
                     @error('asset_id')
-                        <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
+                        <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
                     @enderror
                 </div>
 
                 {{-- Info aset dinamis --}}
-                <div class="rounded-md border border-[#e5e5e5] bg-[#fafafa] p-3.5" x-show="selectedAsset" x-cloak>
+                <div class="rounded-md border border-mist bg-paper p-3.5" x-show="selectedAsset" x-cloak>
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                         <div>
-                            <span class="block text-[11px] uppercase tracking-wider text-[#737373]">Kategori</span>
-                            <span class="font-medium text-[#171717]" x-text="selectedAsset?.category ?? '—'"></span>
+                            <span class="block text-[11px] uppercase tracking-wider text-slate">Kategori</span>
+                            <span class="font-medium text-onyx" x-text="selectedAsset?.category ?? '—'"></span>
                         </div>
                         <div>
-                            <span class="block text-[11px] uppercase tracking-wider text-[#737373]">Nilai Perolehan</span>
-                            <span class="font-mono tabular-nums text-[#171717]" x-text="formatRupiah(selectedAsset?.acquisition_cost ?? 0)"></span>
+                            <span class="block text-[11px] uppercase tracking-wider text-slate">Nilai Perolehan</span>
+                            <span class="font-mono tabular-nums text-onyx" x-text="formatRupiah(selectedAsset?.acquisition_cost ?? 0)"></span>
                         </div>
                         <div>
-                            <span class="block text-[11px] uppercase tracking-wider text-[#737373]">Nilai Buku Saat Ini</span>
-                            <span class="font-mono tabular-nums text-[#171717]" x-text="formatRupiah(selectedAsset?.book_value ?? 0)"></span>
+                            <span class="block text-[11px] uppercase tracking-wider text-slate">Nilai Buku Saat Ini</span>
+                            <span class="font-mono tabular-nums text-onyx" x-text="formatRupiah(selectedAsset?.book_value ?? 0)"></span>
                         </div>
                     </div>
                 </div>
 
                 <div>
-                    <label for="transaction_date" class="block text-xs font-medium text-[#525252] mb-1.5">
-                        Tanggal Transaksi <span class="text-[#e11d48]">*</span>
+                    <label for="transaction_date" class="block text-xs font-medium text-iron mb-1.5">
+                        Tanggal Transaksi <span class="text-alert-crimson">*</span>
                     </label>
                     <input id="transaction_date" name="transaction_date" type="date" x-model="transactionDate" required
-                           class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm font-mono tabular-nums text-[#171717] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
+                           class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm font-mono tabular-nums text-onyx focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
                     @error('transaction_date')
-                        <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
+                        <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
                     @enderror
                 </div>
             </div>
@@ -99,19 +99,19 @@
 
         {{-- Section 2: Jenis Pengeluaran --}}
         <div>
-            <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-[#171717] pb-3 border-b border-[#e5e5e5]">
+            <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-onyx pb-3 border-b border-mist">
                 2. Klasifikasi Pengeluaran (PSAK 16)
             </h2>
 
             <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label class="block rounded-md border px-4 py-3.5 cursor-pointer transition-colors"
-                       :class="type === 'opex' ? 'border-[#432dd7] bg-[#d7defd]/30' : 'border-[#e5e5e5] bg-[#ffffff] hover:bg-[#f5f5f5]'">
+                       :class="type === 'opex' ? 'border-brand bg-brand-soft/30' : 'border-mist bg-surface hover:bg-fog'">
                     <div class="flex items-start gap-2.5">
-                        <input type="radio" name="cost_type" value="opex" x-model="type" class="mt-0.5 text-[#432dd7] focus:ring-[#a6a5fe]">
+                        <input type="radio" name="cost_type" value="opex" x-model="type" class="mt-0.5 text-brand focus:ring-brand-border">
                         <div>
-                            <div class="text-sm font-semibold text-[#171717]">Beban Operasional (OpEx)</div>
-                            <div class="text-[11px] font-mono text-[#737373]">Revenue Expenditure · 5-1200</div>
-                            <p class="mt-1.5 text-[11px] leading-relaxed text-[#525252]">
+                            <div class="text-sm font-semibold text-onyx">Beban Operasional (OpEx)</div>
+                            <div class="text-[11px] font-mono text-slate">Revenue Expenditure · 5-1200</div>
+                            <p class="mt-1.5 text-[11px] leading-relaxed text-iron">
                                 Pemeliharaan rutin (ganti oli, servis berkala) yang dibebankan ke beban periode berjalan tanpa mengubah nilai buku.
                             </p>
                         </div>
@@ -119,13 +119,13 @@
                 </label>
 
                 <label class="block rounded-md border px-4 py-3.5 cursor-pointer transition-colors"
-                       :class="type === 'capex' ? 'border-[#432dd7] bg-[#d7defd]/30' : 'border-[#e5e5e5] bg-[#ffffff] hover:bg-[#f5f5f5]'">
+                       :class="type === 'capex' ? 'border-brand bg-brand-soft/30' : 'border-mist bg-surface hover:bg-fog'">
                     <div class="flex items-start gap-2.5">
-                        <input type="radio" name="cost_type" value="capex" x-model="type" class="mt-0.5 text-[#432dd7] focus:ring-[#a6a5fe]">
+                        <input type="radio" name="cost_type" value="capex" x-model="type" class="mt-0.5 text-brand focus:ring-brand-border">
                         <div>
-                            <div class="text-sm font-semibold text-[#171717]">Kapitalisasi Modal (CapEx)</div>
-                            <div class="text-[11px] font-mono text-[#737373]">Capital Expenditure · 1-21xx</div>
-                            <p class="mt-1.5 text-[11px] leading-relaxed text-[#525252]">
+                            <div class="text-sm font-semibold text-onyx">Kapitalisasi Modal (CapEx)</div>
+                            <div class="text-[11px] font-mono text-slate">Capital Expenditure · 1-21xx</div>
+                            <p class="mt-1.5 text-[11px] leading-relaxed text-iron">
                                 Perbaikan besar / penggantian komponen utama yang menambah nilai aset dan disusutkan prospektif.
                             </p>
                         </div>
@@ -133,136 +133,136 @@
                 </label>
             </div>
             @error('cost_type')
-                <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
+                <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
             @enderror
         </div>
 
         {{-- Section 3: Nominal & Deskripsi --}}
         <div>
-            <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-[#171717] pb-3 border-b border-[#e5e5e5]">
+            <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-onyx pb-3 border-b border-mist">
                 3. Nominal &amp; Deskripsi Pekerjaan
             </h2>
 
             <div class="mt-4 space-y-4">
                 <div>
-                    <label for="amount" class="block text-xs font-medium text-[#525252] mb-1.5">
-                        Nominal Pengeluaran (IDR) <span class="text-[#e11d48]">*</span>
+                    <label for="amount" class="block text-xs font-medium text-iron mb-1.5">
+                        Nominal Pengeluaran (IDR) <span class="text-alert-crimson">*</span>
                     </label>
                     <input id="amount" name="amount" type="number" step="0.01" min="1" x-model="amount" required
                            placeholder="1500000"
-                           class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm font-mono tabular-nums text-right text-[#171717] placeholder:text-[#737373] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">
+                           class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm font-mono tabular-nums text-right text-onyx placeholder:text-slate focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
                     @error('amount')
-                        <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
+                        <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
                     @enderror
                 </div>
 
                 <div>
-                    <label for="description" class="block text-xs font-medium text-[#525252] mb-1.5">
-                        Deskripsi Pekerjaan / Pengeluaran <span class="text-[#e11d48]">*</span>
+                    <label for="description" class="block text-xs font-medium text-iron mb-1.5">
+                        Deskripsi Pekerjaan / Pengeluaran <span class="text-alert-crimson">*</span>
                     </label>
                     <textarea id="description" name="description" rows="3" required maxlength="1000"
                               placeholder="Contoh: Ganti oli dan filter mesin produksi"
-                              class="w-full rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2 text-sm text-[#171717] placeholder:text-[#737373] focus:border-[#432dd7] focus:outline-none focus:ring-2 focus:ring-[#a6a5fe]/40">{{ old('description') }}</textarea>
+                              class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm text-onyx placeholder:text-slate focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">{{ old('description') }}</textarea>
                     @error('description')
-                        <p class="mt-1 text-xs text-[#e11d48]">{{ $message }}</p>
+                        <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
                     @enderror
                 </div>
             </div>
         </div>
 
-        <div class="pt-4 border-t border-[#e5e5e5] flex items-center justify-end gap-3">
+        <div class="pt-4 border-t border-mist flex items-center justify-end gap-3">
             <a href="{{ route('post-acquisition-costs.index') }}"
-               class="rounded-md border border-[#e5e5e5] bg-[#ffffff] hover:bg-[#f5f5f5] px-4 py-2 text-sm font-medium text-[#171717] transition-colors">
+               class="rounded-md border border-mist bg-surface hover:bg-fog px-4 py-2 text-sm font-medium text-onyx transition-colors">
                 Batal
             </a>
             <button type="submit" @disabled($assets->isEmpty())
-                    class="rounded-md border border-[#a6a5fe] bg-[#d7defd] hover:bg-[#c6d2ff] px-4 py-2 text-sm font-medium text-[#0a0a0a] transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+                    class="rounded-md bg-brand hover:bg-brand-hover px-4 py-2 text-sm font-medium text-white transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
                 Simpan &amp; Posting Jurnal
             </button>
         </div>
     </form>
 
     {{-- KOLOM KANAN: Live Journal Preview --}}
-    <div class="col-span-12 lg:col-span-5 lg:sticky lg:top-[80px] rounded-xl border border-[#e5e5e5] bg-[#fafafa] p-5">
-        <div class="flex items-center justify-between gap-2 pb-3 border-b border-[#e5e5e5]">
+    <div class="col-span-12 lg:col-span-5 lg:sticky lg:top-[80px] rounded-xl border border-mist bg-paper p-5">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-mist">
             <div>
-                <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#737373]">Simulasi Otomatis</p>
-                <h3 class="mt-0.5 text-base font-semibold text-[#171717]">Live Journal Preview</h3>
+                <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate">Simulasi Otomatis</p>
+                <h3 class="mt-0.5 text-base font-semibold text-onyx">Live Journal Preview</h3>
             </div>
 
             <span x-show="numericAmount > 0" x-cloak
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                <span class="w-1.5 h-1.5 rounded-full bg-[#00c950]"></span>
+                <span class="w-1.5 h-1.5 rounded-full bg-signal-green"></span>
                 BALANCED
             </span>
             <span x-show="numericAmount <= 0"
-                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-[#ffffff] text-[#737373] border border-[#e5e5e5]">
+                  class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-medium bg-surface text-slate border border-mist">
                 MENUNGGU NOMINAL
             </span>
         </div>
 
         <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
-            <div class="rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2">
-                <span class="text-[#737373] block">No. Ref (Auto)</span>
-                <span class="font-mono font-medium text-[#171717]" x-text="previewRef"></span>
+            <div class="rounded-md border border-mist bg-surface px-3 py-2">
+                <span class="text-slate block">No. Ref (Auto)</span>
+                <span class="font-mono font-medium text-onyx" x-text="previewRef"></span>
             </div>
-            <div class="rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2">
-                <span class="text-[#737373] block">Tanggal Posting</span>
-                <span class="font-mono font-medium tabular-nums text-[#171717]" x-text="transactionDate || '-'"></span>
+            <div class="rounded-md border border-mist bg-surface px-3 py-2">
+                <span class="text-slate block">Tanggal Posting</span>
+                <span class="font-mono font-medium tabular-nums text-onyx" x-text="transactionDate || '-'"></span>
             </div>
         </div>
 
-        <div class="mt-4 rounded-xl border border-[#e5e5e5] bg-[#ffffff] overflow-hidden">
+        <div class="mt-4 rounded-xl border border-mist bg-surface overflow-hidden">
             <table class="w-full text-left border-collapse">
                 <thead>
-                    <tr class="bg-[#f5f5f5] border-b border-[#e5e5e5] h-[36px]">
-                        <th class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Akun</th>
-                        <th class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#737373] text-right">Debit</th>
-                        <th class="px-3 text-[11px] font-semibold uppercase tracking-wider text-[#737373] text-right">Kredit</th>
+                    <tr class="bg-fog border-b border-mist h-[36px]">
+                        <th class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate">Akun</th>
+                        <th class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate text-right">Debit</th>
+                        <th class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate text-right">Kredit</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[#e5e5e5] text-xs">
+                <tbody class="divide-y divide-mist text-xs">
                     <tr class="h-[48px]">
                         <td class="px-3 py-2">
-                            <div class="font-mono text-[11px] font-semibold text-[#432dd7]" x-text="debitAccount.code"></div>
-                            <div class="font-medium text-[#171717]" x-text="debitAccount.name"></div>
+                            <div class="font-mono text-[11px] font-semibold text-brand" x-text="debitAccount.code"></div>
+                            <div class="font-medium text-onyx" x-text="debitAccount.name"></div>
                         </td>
-                        <td class="px-3 py-2 font-mono tabular-nums text-right font-medium text-[#171717]" x-text="formattedAmount"></td>
-                        <td class="px-3 py-2 font-mono tabular-nums text-right text-[#737373]">Rp 0,00</td>
+                        <td class="px-3 py-2 font-mono tabular-nums text-right font-medium text-onyx" x-text="formattedAmount"></td>
+                        <td class="px-3 py-2 font-mono tabular-nums text-right text-slate">Rp 0,00</td>
                     </tr>
                     <tr class="h-[48px]">
                         <td class="px-3 py-2 pl-6">
-                            <div class="font-mono text-[11px] font-semibold text-[#525252]" x-text="creditAccount.code"></div>
-                            <div class="font-medium text-[#525252]" x-text="creditAccount.name"></div>
+                            <div class="font-mono text-[11px] font-semibold text-iron" x-text="creditAccount.code"></div>
+                            <div class="font-medium text-iron" x-text="creditAccount.name"></div>
                         </td>
-                        <td class="px-3 py-2 font-mono tabular-nums text-right text-[#737373]">Rp 0,00</td>
-                        <td class="px-3 py-2 font-mono tabular-nums text-right font-medium text-[#171717]" x-text="formattedAmount"></td>
+                        <td class="px-3 py-2 font-mono tabular-nums text-right text-slate">Rp 0,00</td>
+                        <td class="px-3 py-2 font-mono tabular-nums text-right font-medium text-onyx" x-text="formattedAmount"></td>
                     </tr>
                 </tbody>
                 <tfoot>
-                    <tr class="bg-[#f5f5f5] border-t border-[#e5e5e5] h-[40px] text-xs font-semibold">
-                        <td class="px-3 text-[#171717]">Total</td>
-                        <td class="px-3 font-mono tabular-nums text-right text-[#171717]" x-text="formattedAmount"></td>
-                        <td class="px-3 font-mono tabular-nums text-right text-[#171717]" x-text="formattedAmount"></td>
+                    <tr class="bg-fog border-t border-mist h-[40px] text-xs font-semibold">
+                        <td class="px-3 text-onyx">Total</td>
+                        <td class="px-3 font-mono tabular-nums text-right text-onyx" x-text="formattedAmount"></td>
+                        <td class="px-3 font-mono tabular-nums text-right text-onyx" x-text="formattedAmount"></td>
                     </tr>
                 </tfoot>
             </table>
         </div>
 
-        <div class="mt-3 rounded-md border border-[#e5e5e5] bg-[#ffffff] px-3 py-2.5 text-[11px] leading-relaxed text-[#525252]">
+        <div class="mt-3 rounded-md border border-mist bg-surface px-3 py-2.5 text-[11px] leading-relaxed text-iron">
             <template x-if="!isCapex">
-                <p><strong class="text-[#171717]">OpEx:</strong> nilai buku aset tetap
+                <p><strong class="text-onyx">OpEx:</strong> nilai buku aset tetap
                     <span class="font-mono tabular-nums" x-text="formatRupiah(selectedAsset?.book_value ?? 0)"></span>.
                     Beban diakui pada periode berjalan.</p>
             </template>
             <template x-if="isCapex">
-                <p><strong class="text-[#171717]">CapEx:</strong> nilai buku bertambah menjadi
-                    <span class="font-mono tabular-nums text-[#432dd7]" x-text="formatRupiah(projectedBookValue)"></span>.
+                <p><strong class="text-onyx">CapEx:</strong> nilai buku bertambah menjadi
+                    <span class="font-mono tabular-nums text-brand" x-text="formatRupiah(projectedBookValue)"></span>.
                     Penyusutan periode berikutnya dihitung prospektif.</p>
             </template>
         </div>
 
-        <p class="mt-3 text-[11px] leading-relaxed text-[#737373]">
+        <p class="mt-3 text-[11px] leading-relaxed text-slate">
             Pratinjau memastikan aturan <strong>Zero Unbalanced Journal</strong> (<span class="font-mono">&Sigma; Debit = &Sigma; Kredit</span>) terpenuhi sebelum transaksi disimpan secara atomik.
         </p>
     </div>

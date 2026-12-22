@@ -230,7 +230,7 @@ class ExecutiveDashboardTest extends TestCase
         $this->actingAs($this->pimpinanA)
             ->get(route('executive.dashboard'))
             ->assertOk()
-            ->assertSee('Dasbor Eksekutif Manajemen Aset');
+            ->assertSee('Dashboard Eksekutif Manajemen Aset');
 
         // Staff Aset & Teknisi ditolak 403
         $this->actingAs($this->staffA)->get(route('executive.dashboard'))->assertForbidden();

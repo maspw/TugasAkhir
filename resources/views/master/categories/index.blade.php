@@ -9,20 +9,20 @@
     {{-- Header --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#737373] mb-1">
+            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate mb-1">
                 MASTER DATA ASET TETAP
             </p>
-            <h1 class="text-2xl font-semibold tracking-tight text-[#171717]">
+            <h1 class="text-2xl font-semibold tracking-tight text-onyx">
                 Kategori Aset
             </h1>
-            <p class="mt-1 text-[13px] text-[#737373]">
+            <p class="mt-1 text-[13px] text-slate">
                 Pengaturan umur ekonomis, metode penyusutan otomatis, dan akun aset tetap per kategori.
             </p>
         </div>
 
         <button type="button"
                 @click="openCreate()"
-                class="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-[#432dd7] text-white text-[13px] font-medium hover:bg-[#4f39f6] transition-colors cursor-pointer">
+                class="inline-flex items-center gap-1.5 h-9 px-4 rounded-md bg-brand text-white text-[13px] font-medium hover:bg-brand-hover transition-colors cursor-pointer">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15"/>
             </svg>
@@ -32,7 +32,7 @@
 
     {{-- Validation Errors --}}
     @if ($errors->any())
-        <div class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-[#e11d48]">
+        <div class="rounded-md border border-rose-200 bg-rose-50 px-4 py-3 text-[13px] text-alert-crimson">
             <ul class="list-disc list-inside space-y-0.5">
                 @foreach ($errors->all() as $error)
                     <li>{{ $error }}</li>
@@ -42,61 +42,61 @@
     @endif
 
     {{-- Table --}}
-    <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] overflow-hidden">
+    <div class="rounded-xl border border-mist bg-surface overflow-hidden">
         <table class="w-full text-[13px]">
-            <thead class="bg-[#f5f5f5] border-b border-[#e5e5e5]">
+            <thead class="bg-fog border-b border-mist">
                 <tr class="h-[40px]">
-                    <th class="px-5 text-left text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Kode</th>
-                    <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Nama Kategori</th>
-                    <th class="px-4 text-center text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Umur (Thn)</th>
-                    <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Metode Penyusutan</th>
-                    <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Akun Aset (COA)</th>
-                    <th class="px-5 text-center text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Aksi</th>
+                    <th class="px-5 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Kode</th>
+                    <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Nama Kategori</th>
+                    <th class="px-4 text-center text-[11px] font-semibold uppercase tracking-wider text-slate">Umur (Thn)</th>
+                    <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Metode Penyusutan</th>
+                    <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Akun Aset (COA)</th>
+                    <th class="px-5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate">Aksi</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-[#e5e5e5]">
+            <tbody class="divide-y divide-mist">
                 @forelse ($categories as $cat)
-                    <tr class="h-[44px] hover:bg-[#fafafa] transition-colors">
+                    <tr class="h-[44px] hover:bg-paper transition-colors">
                         <td class="px-5">
-                            <span class="font-mono text-[12px] font-semibold text-[#432dd7] bg-[#d7defd]/60 border border-[#a6a5fe]/60 px-2 py-0.5 rounded">
+                            <span class="font-mono text-[12px] font-semibold text-brand bg-brand-soft/60 border border-brand-border/60 px-2 py-0.5 rounded">
                                 {{ $cat->category_code }}
                             </span>
                         </td>
-                        <td class="px-4 font-medium text-[#171717]">
+                        <td class="px-4 font-medium text-onyx">
                             {{ $cat->category_name }}
                         </td>
-                        <td class="px-4 text-center font-mono tabular-nums text-[#171717]">
+                        <td class="px-4 text-center font-mono tabular-nums text-onyx">
                             {{ $cat->useful_life_years }}
                         </td>
                         <td class="px-4">
                             @if (! $cat->is_depreciable)
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#f5f5f5] text-[#737373] border border-[#e5e5e5]">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-fog text-slate border border-mist">
                                     Non-Depreciable
                                 </span>
                             @elseif ($cat->depreciation_method === 'declining_balance')
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#fffbeb] text-[#b45309] border border-amber-200">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">
                                     Saldo Menurun Ganda
                                 </span>
                             @else
-                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-[#f0fdf4] text-[#15803d] border border-emerald-200">
+                                <span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     Garis Lurus
                                 </span>
                             @endif
                         </td>
-                        <td class="px-4 font-mono text-[12px] text-[#525252]">
+                        <td class="px-4 font-mono text-[12px] text-iron">
                             {{ $cat->asset_account_code ?? '—' }}
                         </td>
                         <td class="px-5 text-center">
                             <button type="button"
                                     @click='openEdit(@json($cat))'
-                                    class="inline-flex items-center gap-1 text-[12px] font-medium text-[#432dd7] hover:underline underline-offset-2 cursor-pointer">
+                                    class="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline underline-offset-2 cursor-pointer">
                                 Edit
                             </button>
                         </td>
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="px-5 py-10 text-center text-[13px] text-[#737373]">
+                        <td colspan="6" class="px-5 py-10 text-center text-[13px] text-slate">
                             Belum ada kategori aset terdaftar.
                         </td>
                     </tr>
@@ -110,11 +110,11 @@
          x-cloak
          class="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
          @keydown.escape.window="modalOpen = false">
-        <div class="w-full max-w-lg rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-6"
+        <div class="w-full max-w-lg rounded-xl border border-mist bg-surface p-6"
              @click.outside="modalOpen = false">
             <div class="flex items-center justify-between mb-4">
-                <h2 class="text-base font-semibold text-[#171717]" x-text="isEdit ? 'Edit Kategori Aset' : 'Tambah Kategori Aset'"></h2>
-                <button type="button" @click="modalOpen = false" class="text-[#737373] hover:text-[#171717] cursor-pointer">✕</button>
+                <h2 class="text-base font-semibold text-onyx" x-text="isEdit ? 'Edit Kategori Aset' : 'Tambah Kategori Aset'"></h2>
+                <button type="button" @click="modalOpen = false" class="text-slate hover:text-onyx cursor-pointer">✕</button>
             </div>
 
             <form :action="formAction" method="POST" class="space-y-4">
@@ -125,29 +125,29 @@
 
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                        <label class="block text-[12px] font-medium text-[#525252] mb-1">Kode Kategori</label>
+                        <label class="block text-[12px] font-medium text-iron mb-1">Kode Kategori</label>
                         <input type="text" name="category_code" x-model="form.category_code" required maxlength="20"
                                placeholder="MSN"
-                               class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] font-mono uppercase focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                               class="w-full h-9 rounded-md border border-mist px-3 text-[13px] font-mono uppercase focus:outline-none focus:border-brand-border focus:ring-2 focus:ring-brand-soft">
                     </div>
                     <div class="sm:col-span-2">
-                        <label class="block text-[12px] font-medium text-[#525252] mb-1">Nama Kategori</label>
+                        <label class="block text-[12px] font-medium text-iron mb-1">Nama Kategori</label>
                         <input type="text" name="category_name" x-model="form.category_name" required maxlength="100"
                                placeholder="Peralatan dan Mesin"
-                               class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                               class="w-full h-9 rounded-md border border-mist px-3 text-[13px] focus:outline-none focus:border-brand-border focus:ring-2 focus:ring-brand-soft">
                     </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-[12px] font-medium text-[#525252] mb-1">Umur Ekonomis (Tahun)</label>
+                        <label class="block text-[12px] font-medium text-iron mb-1">Umur Ekonomis (Tahun)</label>
                         <input type="number" name="useful_life_years" x-model="form.useful_life_years" required min="0" max="100"
-                               class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] font-mono focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                               class="w-full h-9 rounded-md border border-mist px-3 text-[13px] font-mono focus:outline-none focus:border-brand-border focus:ring-2 focus:ring-brand-soft">
                     </div>
                     <div>
-                        <label class="block text-[12px] font-medium text-[#525252] mb-1">Status Penyusutan</label>
+                        <label class="block text-[12px] font-medium text-iron mb-1">Status Penyusutan</label>
                         <select name="is_depreciable" x-model="form.is_depreciable"
-                                class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] bg-[#ffffff] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                                class="w-full h-9 rounded-md border border-mist px-3 text-[13px] bg-surface focus:outline-none focus:border-brand-border focus:ring-2 focus:ring-brand-soft">
                             <option value="1">Disusutkan (Depreciable)</option>
                             <option value="0">Tidak Disusutkan (Tanah)</option>
                         </select>
@@ -155,19 +155,19 @@
                 </div>
 
                 <div x-show="form.is_depreciable == '1'">
-                    <label class="block text-[12px] font-medium text-[#525252] mb-1">Metode Penyusutan</label>
+                    <label class="block text-[12px] font-medium text-iron mb-1">Metode Penyusutan</label>
                     <select name="depreciation_method" x-model="form.depreciation_method"
                             :required="form.is_depreciable == '1'"
-                            class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] bg-[#ffffff] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                            class="w-full h-9 rounded-md border border-mist px-3 text-[13px] bg-surface focus:outline-none focus:border-brand-border focus:ring-2 focus:ring-brand-soft">
                         <option value="straight_line">Garis Lurus (Straight-Line)</option>
                         <option value="declining_balance">Saldo Menurun Ganda (Double Declining)</option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[12px] font-medium text-[#525252] mb-1">Akun Aset Tetap (COA)</label>
+                    <label class="block text-[12px] font-medium text-iron mb-1">Akun Aset Tetap (COA)</label>
                     <select name="asset_account_code" x-model="form.asset_account_code" required
-                            class="w-full h-9 rounded-md border border-[#e5e5e5] px-3 text-[13px] bg-[#ffffff] focus:outline-none focus:border-[#a6a5fe] focus:ring-2 focus:ring-[#d7defd]">
+                            class="w-full h-9 rounded-md border border-mist px-3 text-[13px] bg-surface focus:outline-none focus:border-brand-border focus:ring-2 focus:ring-brand-soft">
                         <option value="">-- Pilih Akun COA --</option>
                         @foreach ($assetAccounts as $acc)
                             <option value="{{ $acc->account_code }}">
@@ -177,13 +177,13 @@
                     </select>
                 </div>
 
-                <div class="flex items-center justify-end gap-2 pt-3 border-t border-[#e5e5e5]">
+                <div class="flex items-center justify-end gap-2 pt-3 border-t border-mist">
                     <button type="button" @click="modalOpen = false"
-                            class="h-9 px-4 rounded-md border border-[#e5e5e5] bg-[#ffffff] text-[13px] text-[#525252] hover:bg-[#f5f5f5] cursor-pointer">
+                            class="h-9 px-4 rounded-md border border-mist bg-surface text-[13px] text-iron hover:bg-fog cursor-pointer">
                         Batal
                     </button>
                     <button type="submit"
-                            class="h-9 px-4 rounded-md bg-[#432dd7] text-white text-[13px] font-medium hover:bg-[#4f39f6] cursor-pointer">
+                            class="h-9 px-4 rounded-md bg-brand text-white text-[13px] font-medium hover:bg-brand-hover cursor-pointer">
                         Simpan
                     </button>
                 </div>

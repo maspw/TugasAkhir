@@ -19,6 +19,7 @@ use RuntimeException;
 class DepreciationService
 {
     private const EXPENSE_ACCOUNT_CODE = '5-1100';     // Beban Penyusutan Aset Tetap (Debit)
+
     private const ACCUMULATED_ACCOUNT_CODE = '1-2190'; // Akumulasi Penyusutan Aset Tetap (Kredit)
 
     /**
@@ -78,10 +79,10 @@ class DepreciationService
         $totalDepreciation = round($items->sum('depreciation_amount'), 2);
 
         return [
-            'period'               => $period,
-            'items'                => $items,
-            'total_depreciation'   => $totalDepreciation,
-            'eligible_count'       => $items->count(),
+            'period' => $period,
+            'items' => $items,
+            'total_depreciation' => $totalDepreciation,
+            'eligible_count' => $items->count(),
             'already_posted_count' => $alreadyPostedCount,
         ];
     }
@@ -101,112 +102,112 @@ class DepreciationService
 
         return Cache::lock("depreciation:{$tenantId}:{$period}", 15)->block(5, function () use ($tenantId, $period) {
             return DB::transaction(function () use ($tenantId, $period) {
-            $assets = Asset::withoutGlobalScopes()
-                ->with(['category', 'depreciations' => function ($q) {
-                    $q->withoutGlobalScopes()->orderBy('depreciation_id');
-                }])
-                ->where('tenant_id', $tenantId)
-                ->where('status', 'active')
-                ->whereHas('category', function ($q) {
-                    $q->withoutGlobalScopes()->where('is_depreciable', true);
-                })
-                ->whereColumn('book_value', '>', 'residual_value')
-                ->whereDoesntHave('depreciations', function ($query) use ($period) {
-                    $query->withoutGlobalScopes()->where('period', $period);
-                })
-                ->orderBy('asset_code')
-                ->lockForUpdate()
-                ->get();
+                $assets = Asset::withoutGlobalScopes()
+                    ->with(['category', 'depreciations' => function ($q) {
+                        $q->withoutGlobalScopes()->orderBy('depreciation_id');
+                    }])
+                    ->where('tenant_id', $tenantId)
+                    ->where('status', 'active')
+                    ->whereHas('category', function ($q) {
+                        $q->withoutGlobalScopes()->where('is_depreciable', true);
+                    })
+                    ->whereColumn('book_value', '>', 'residual_value')
+                    ->whereDoesntHave('depreciations', function ($query) use ($period) {
+                        $query->withoutGlobalScopes()->where('period', $period);
+                    })
+                    ->orderBy('asset_code')
+                    ->lockForUpdate()
+                    ->get();
 
-            if ($assets->isEmpty()) {
-                throw new RuntimeException("Tidak ada aset aktif yang perlu disusutkan untuk periode {$period}.");
-            }
+                if ($assets->isEmpty()) {
+                    throw new RuntimeException("Tidak ada aset aktif yang perlu disusutkan untuk periode {$period}.");
+                }
 
-            $items = $this->calculateItems($assets);
-            $totalDepreciation = round($items->sum('depreciation_amount'), 2);
+                $items = $this->calculateItems($assets);
+                $totalDepreciation = round($items->sum('depreciation_amount'), 2);
 
-            if ($totalDepreciation <= 0) {
-                throw new RuntimeException('Total beban penyusutan harus lebih besar dari Rp 0.');
-            }
+                if ($totalDepreciation <= 0) {
+                    throw new RuntimeException('Total beban penyusutan harus lebih besar dari Rp 0.');
+                }
 
-            $expenseAccount = ChartOfAccount::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)
-                ->where('account_code', self::EXPENSE_ACCOUNT_CODE)
-                ->first();
+                $expenseAccount = ChartOfAccount::withoutGlobalScopes()
+                    ->where('tenant_id', $tenantId)
+                    ->where('account_code', self::EXPENSE_ACCOUNT_CODE)
+                    ->first();
 
-            $accumulatedAccount = ChartOfAccount::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)
-                ->where('account_code', self::ACCUMULATED_ACCOUNT_CODE)
-                ->first();
+                $accumulatedAccount = ChartOfAccount::withoutGlobalScopes()
+                    ->where('tenant_id', $tenantId)
+                    ->where('account_code', self::ACCUMULATED_ACCOUNT_CODE)
+                    ->first();
 
-            if (! $expenseAccount || ! $accumulatedAccount) {
-                throw new RuntimeException('Akun COA Penyusutan (5-1100 / 1-2190) belum tersedia untuk tenant ini.');
-            }
+                if (! $expenseAccount || ! $accumulatedAccount) {
+                    throw new RuntimeException('Akun COA Penyusutan (5-1100 / 1-2190) belum tersedia untuk tenant ini.');
+                }
 
-            // 1. Generate 1 nomor referensi jurnal batch (JRN-DEP-YYYYMM-XXXX)
-            $noRef = $this->generateJournalRef($period);
-            $transactionDate = Carbon::createFromFormat('Y-m', $period)->endOfMonth()->toDateString();
+                // 1. Generate 1 nomor referensi jurnal batch (JRN-DEP-YYYYMM-XXXX)
+                $noRef = $this->generateJournalRef($period);
+                $transactionDate = Carbon::createFromFormat('Y-m', $period)->endOfMonth()->toDateString();
 
-            $journalHeader = JournalHeader::withoutGlobalScopes()->create([
-                'tenant_id'        => $tenantId,
-                'no_ref'           => $noRef,
-                'transaction_date' => $transactionDate,
-                'description'      => sprintf(
-                    'Penyusutan aset tetap periode %s (%d aset)',
-                    $period,
-                    $items->count()
-                ),
-            ]);
-
-            // 2. Insert journal_details seimbang (5-1100 Debit, 1-2190 Kredit)
-            $entries = [
-                [
-                    'journal_id' => $journalHeader->journal_id,
-                    'account_id' => $expenseAccount->account_id,
-                    'debit'      => $totalDepreciation,
-                    'kredit'     => 0.00,
-                ],
-                [
-                    'journal_id' => $journalHeader->journal_id,
-                    'account_id' => $accumulatedAccount->account_id,
-                    'debit'      => 0.00,
-                    'kredit'     => $totalDepreciation,
-                ],
-            ];
-
-            $totalDebit = round(array_sum(array_column($entries, 'debit')), 2);
-            $totalKredit = round(array_sum(array_column($entries, 'kredit')), 2);
-
-            if ($totalDebit <= 0 || $totalDebit !== $totalKredit) {
-                throw new RuntimeException('Jurnal penyusutan tidak seimbang. Transaksi dibatalkan.');
-            }
-
-            foreach ($entries as $entry) {
-                JournalDetail::create($entry);
-            }
-
-            // 3. Simpan riwayat penyusutan & perbarui book_value / status aset
-            foreach ($items as $item) {
-                /** @var Asset $asset */
-                $asset = $item['asset'];
-
-                Depreciation::withoutGlobalScopes()->create([
-                    'tenant_id'                => $tenantId,
-                    'asset_id'                 => $asset->asset_id,
-                    'journal_id'               => $journalHeader->journal_id,
-                    'period'                   => $period,
-                    'depreciation_amount'      => $item['depreciation_amount'],
-                    'accumulated_depreciation' => $item['accumulated_depreciation'],
+                $journalHeader = JournalHeader::withoutGlobalScopes()->create([
+                    'tenant_id' => $tenantId,
+                    'no_ref' => $noRef,
+                    'transaction_date' => $transactionDate,
+                    'description' => sprintf(
+                        'Penyusutan aset tetap periode %s (%d aset)',
+                        $period,
+                        $items->count()
+                    ),
                 ]);
 
-                $asset->update([
-                    'book_value'               => $item['new_book_value'],
-                    'accumulated_depreciation' => $item['accumulated_depreciation'],
-                    'status'                   => $item['will_fully_depreciate'] ? 'fully_depreciated' : 'active',
-                ]);
-            }
+                // 2. Insert journal_details seimbang (5-1100 Debit, 1-2190 Kredit)
+                $entries = [
+                    [
+                        'journal_id' => $journalHeader->journal_id,
+                        'account_id' => $expenseAccount->account_id,
+                        'debit' => $totalDepreciation,
+                        'kredit' => 0.00,
+                    ],
+                    [
+                        'journal_id' => $journalHeader->journal_id,
+                        'account_id' => $accumulatedAccount->account_id,
+                        'debit' => 0.00,
+                        'kredit' => $totalDepreciation,
+                    ],
+                ];
 
-            return $journalHeader;
+                $totalDebit = round(array_sum(array_column($entries, 'debit')), 2);
+                $totalKredit = round(array_sum(array_column($entries, 'kredit')), 2);
+
+                if ($totalDebit <= 0 || $totalDebit !== $totalKredit) {
+                    throw new RuntimeException('Jurnal penyusutan tidak seimbang. Transaksi dibatalkan.');
+                }
+
+                foreach ($entries as $entry) {
+                    JournalDetail::create($entry);
+                }
+
+                // 3. Simpan riwayat penyusutan & perbarui book_value / status aset
+                foreach ($items as $item) {
+                    /** @var Asset $asset */
+                    $asset = $item['asset'];
+
+                    Depreciation::withoutGlobalScopes()->create([
+                        'tenant_id' => $tenantId,
+                        'asset_id' => $asset->asset_id,
+                        'journal_id' => $journalHeader->journal_id,
+                        'period' => $period,
+                        'depreciation_amount' => $item['depreciation_amount'],
+                        'accumulated_depreciation' => $item['accumulated_depreciation'],
+                    ]);
+
+                    $asset->update([
+                        'book_value' => $item['new_book_value'],
+                        'accumulated_depreciation' => $item['accumulated_depreciation'],
+                        'status' => $item['will_fully_depreciate'] ? 'fully_depreciated' : 'active',
+                    ]);
+                }
+
+                return $journalHeader;
             });
         });
     }
@@ -289,19 +290,24 @@ class DepreciationService
             $newBookValue = round($bookValue - $depreciationAmount, 2);
             $willFullyDepreciate = $newBookValue <= $residualValue;
 
-            $accumulatedDepreciation = round(($acquisitionCost - $bookValue) + $depreciationAmount, 2);
+            $accumulatedImpairment = (float) ($asset->accumulated_impairment ?? 0);
+            $previousAccumulatedDep = max(
+                (float) ($asset->accumulated_depreciation ?? 0),
+                max(0.0, $acquisitionCost - $bookValue - $accumulatedImpairment)
+            );
+            $accumulatedDepreciation = round($previousAccumulatedDep + $depreciationAmount, 2);
 
             return [
-                'asset'                    => $asset,
-                'depreciation_method'      => $method,
-                'declining_rate_percent'   => $decliningRatePercent,
-                'acquisition_cost'         => $acquisitionCost,
-                'previous_book_value'      => $bookValue,
-                'residual_value'           => $residualValue,
-                'depreciation_amount'      => $depreciationAmount,
-                'new_book_value'           => $newBookValue,
+                'asset' => $asset,
+                'depreciation_method' => $method,
+                'declining_rate_percent' => $decliningRatePercent,
+                'acquisition_cost' => $acquisitionCost,
+                'previous_book_value' => $bookValue,
+                'residual_value' => $residualValue,
+                'depreciation_amount' => $depreciationAmount,
+                'new_book_value' => $newBookValue,
                 'accumulated_depreciation' => $accumulatedDepreciation,
-                'will_fully_depreciate'    => $willFullyDepreciate,
+                'will_fully_depreciate' => $willFullyDepreciate,
             ];
         });
     }
@@ -323,6 +329,6 @@ class DepreciationService
             ? ((int) substr($lastRef, -4)) + 1
             : 1;
 
-        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

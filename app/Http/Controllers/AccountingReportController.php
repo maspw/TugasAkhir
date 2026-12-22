@@ -28,8 +28,8 @@ class AccountingReportController extends Controller
                 match ($type) {
                     'ACQ' => $q->where(fn ($sub) => $sub->where('no_ref', 'like', 'ACQ-%')->orWhere('no_ref', 'like', 'JRN-ACQ-%')),
                     'PAY' => $q->where('no_ref', 'like', 'PAY-%'),
-                    'CAPEX' => $q->where('no_ref', 'like', 'CAP-%'),
-                    'OPEX' => $q->where('no_ref', 'like', 'MNT-%'),
+                    'CAPEX' => $q->where(fn ($sub) => $sub->where('no_ref', 'like', 'CAP-%')->orWhere('no_ref', 'like', 'CAPEX-%')),
+                    'OPEX' => $q->where(fn ($sub) => $sub->where('no_ref', 'like', 'MNT-%')->orWhere('no_ref', 'like', 'OPEX-%')),
                     'DEP' => $q->where(fn ($sub) => $sub->where('no_ref', 'like', 'JRN-DEP-%')->orWhere('no_ref', 'like', 'DEP-%')),
                     'IMP' => $q->where('no_ref', 'like', 'IMP-%'),
                     'REV-IMP' => $q->where('no_ref', 'like', 'REV-IMP-%'),

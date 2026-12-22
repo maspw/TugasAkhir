@@ -54,6 +54,28 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        User::withoutGlobalScopes()->updateOrCreate(
+            ['email' => 'pimpinan@nusantara.test'],
+            [
+                'tenant_id' => $tenant->tenant_id,
+                'username'  => 'Pimpinan Nusantara',
+                'password'  => Hash::make('password'),
+                'role'      => 'pimpinan',
+                'is_active' => true,
+            ]
+        );
+
+        User::withoutGlobalScopes()->updateOrCreate(
+            ['email' => 'teknisi@nusantara.test'],
+            [
+                'tenant_id' => $tenant->tenant_id,
+                'username'  => 'Teknisi Nusantara',
+                'password'  => Hash::make('password'),
+                'role'      => 'teknisi',
+                'is_active' => true,
+            ]
+        );
+
         // ─────────────────────────────────────────────────────────
         // 3. CHART OF ACCOUNTS (17 AKUN STANDAR — IDENTIK TABEL 2.2)
         // ─────────────────────────────────────────────────────────

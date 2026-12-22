@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
     if (! Auth::check()) {
-        return redirect()->route('login');
+        return view('welcome');
     }
 
     return Auth::user()?->role === 'pimpinan'
@@ -49,13 +49,15 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::prefix('master')->name('master.')->group(function () {
-        Route::resource('categories', AssetCategoryController::class)
-            ->only(['index', 'store', 'update'])
-            ->parameters(['categories' => 'category']);
+        Route::get('categories', [AssetCategoryController::class, 'index'])->name('categories.index');
+        Route::get('coa', [ChartOfAccountController::class, 'index'])->name('coa.index');
 
-        Route::resource('coa', ChartOfAccountController::class)
-            ->only(['index', 'store', 'update'])
-            ->parameters(['coa' => 'coa']);
+        Route::middleware('role:admin,staff_aset')->group(function () {
+            Route::post('categories', [AssetCategoryController::class, 'store'])->name('categories.store');
+            Route::put('categories/{category}', [AssetCategoryController::class, 'update'])->name('categories.update');
+            Route::post('coa', [ChartOfAccountController::class, 'store'])->name('coa.store');
+            Route::put('coa/{coa}', [ChartOfAccountController::class, 'update'])->name('coa.update');
+        });
 
         Route::resource('users', UserController::class)
             ->only(['index', 'store', 'update', 'destroy'])
@@ -75,10 +77,19 @@ Route::middleware('auth')->group(function () {
     });
 
     Route::resource('assets', AssetController::class)
-        ->only(['index', 'show', 'update']);
+        ->only(['index', 'show']);
+    Route::match(['put', 'patch'], 'assets/{asset}', [AssetController::class, 'update'])
+        ->middleware('role:admin,staff_aset')
+        ->name('assets.update');
 
-    Route::resource('acquisitions', AcquisitionController::class)
-        ->only(['index', 'create', 'store', 'show']);
+    Route::get('acquisitions', [AcquisitionController::class, 'index'])->name('acquisitions.index');
+    Route::middleware('role:admin,staff_aset')->group(function () {
+        Route::get('acquisitions/create', [AcquisitionController::class, 'create'])->name('acquisitions.create');
+        Route::post('acquisitions', [AcquisitionController::class, 'store'])->name('acquisitions.store');
+    });
+    Route::get('acquisitions/{acquisition}', [AcquisitionController::class, 'show'])
+        ->whereNumber('acquisition')
+        ->name('acquisitions.show');
 
     // Konversi/penetapan unit dari acquisition_items: tanpa jurnal baru.
     Route::middleware('role:admin,staff_aset')->group(function () {
@@ -117,8 +128,10 @@ Route::middleware('auth')->group(function () {
         ->middleware('role:admin,staff_aset,pimpinan,teknisi');
 
     Route::get('depreciations', [DepreciationController::class, 'index'])->name('depreciations.index');
-    Route::get('depreciations/create', [DepreciationController::class, 'create'])->name('depreciations.create');
-    Route::post('depreciations', [DepreciationController::class, 'store'])->name('depreciations.store');
+    Route::middleware('role:admin,staff_aset')->group(function () {
+        Route::get('depreciations/create', [DepreciationController::class, 'create'])->name('depreciations.create');
+        Route::post('depreciations', [DepreciationController::class, 'store'])->name('depreciations.store');
+    });
     Route::get('depreciations/{journal}', [DepreciationController::class, 'show'])
         ->whereNumber('journal')
         ->name('depreciations.show');

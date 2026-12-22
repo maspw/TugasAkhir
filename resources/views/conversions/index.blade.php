@@ -8,85 +8,85 @@
 
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
-                <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#737373] mb-1">
+                <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate mb-1">
                     PENETAPAN UNIT DARI DOKUMEN PEROLEHAN
                 </p>
-                <h1 class="text-2xl font-semibold tracking-tight text-[#171717]">
+                <h1 class="text-2xl font-semibold tracking-tight text-onyx">
                     Konversi &amp; Penetapan
                 </h1>
-                <p class="mt-1 text-[13px] text-[#737373]">
+                <p class="mt-1 text-[13px] text-slate">
                     Aset tetap dibentuk per unit fisik, consumable dicatat ke persediaan. Proses ini tidak membuat jurnal baru.
                 </p>
             </div>
 
             <a href="{{ route('acquisitions.index') }}"
-               class="inline-flex items-center h-9 px-4 rounded-md border border-[#e5e5e5] bg-[#ffffff] text-[13px] font-medium text-[#525252] hover:bg-[#f5f5f5]">
+               class="inline-flex items-center h-9 px-4 rounded-md border border-mist bg-surface text-[13px] font-medium text-iron hover:bg-fog">
                 &larr; Daftar Perolehan
             </a>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-4">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Item Aset Tetap Pending</p>
-                <p class="mt-1.5 text-2xl font-mono font-semibold tabular-nums text-[#171717]">{{ $pendingFixed }}</p>
+            <div class="rounded-xl border border-mist bg-surface p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate">Item Aset Tetap Pending</p>
+                <p class="mt-1.5 text-2xl font-mono font-semibold tabular-nums text-onyx">{{ $pendingFixed }}</p>
             </div>
-            <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] p-4">
-                <p class="text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Item Consumable Pending</p>
-                <p class="mt-1.5 text-2xl font-mono font-semibold tabular-nums text-[#171717]">{{ $pendingConsumable }}</p>
+            <div class="rounded-xl border border-mist bg-surface p-4">
+                <p class="text-[11px] font-semibold uppercase tracking-wider text-slate">Item Consumable Pending</p>
+                <p class="mt-1.5 text-2xl font-mono font-semibold tabular-nums text-onyx">{{ $pendingConsumable }}</p>
             </div>
         </div>
 
-        <div class="rounded-xl border border-[#e5e5e5] bg-[#ffffff] overflow-x-auto">
+        <div class="rounded-xl border border-mist bg-surface overflow-x-auto">
             <table class="w-full text-[13px]">
-                <thead class="bg-[#f5f5f5] border-b border-[#e5e5e5]">
+                <thead class="bg-fog border-b border-mist">
                     <tr class="h-[40px]">
-                        <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Item</th>
-                        <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Dokumen</th>
-                        <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Tipe</th>
-                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Qty</th>
-                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Dikonversi</th>
-                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Sisa</th>
-                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Harga Satuan</th>
-                        <th class="px-4 text-center text-[11px] font-semibold uppercase tracking-wider text-[#737373]">Aksi</th>
+                        <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Item</th>
+                        <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Dokumen</th>
+                        <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Tipe</th>
+                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate">Qty</th>
+                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate">Dikonversi</th>
+                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate">Sisa</th>
+                        <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate">Harga Satuan</th>
+                        <th class="px-4 text-center text-[11px] font-semibold uppercase tracking-wider text-slate">Aksi</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-[#e5e5e5]">
+                <tbody class="divide-y divide-mist">
                     @forelse ($items as $item)
-                        <tr class="h-[52px] hover:bg-[#fafafa] transition-colors">
+                        <tr class="h-[52px] hover:bg-paper transition-colors">
                             <td class="px-4">
-                                <p class="font-medium text-[#171717]">{{ $item->item_name }}</p>
-                                <p class="text-[11px] text-[#737373]">{{ $item->category?->category_name ?? '—' }}</p>
+                                <p class="font-medium text-onyx">{{ $item->item_name }}</p>
+                                <p class="text-[11px] text-slate">{{ $item->category?->category_name ?? '—' }}</p>
                             </td>
                             <td class="px-4">
                                 <a href="{{ route('acquisitions.show', $item->acquisition_id) }}"
-                                   class="font-mono text-[12px] text-[#432dd7] hover:underline">
+                                   class="font-mono text-[12px] text-brand hover:underline">
                                     {{ $item->acquisition?->invoice_no ?? '—' }}
                                 </a>
-                                <p class="text-[11px] text-[#737373]">{{ $item->acquisition?->vendor_name }}</p>
+                                <p class="text-[11px] text-slate">{{ $item->acquisition?->vendor_name }}</p>
                             </td>
                             <td class="px-4">
                                 @if ($item->isFixedAsset())
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#d7defd] text-[#432dd7] border border-[#a6a5fe]">Aset Tetap</span>
+                                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-brand-soft text-brand border border-brand-border">Aset Tetap</span>
                                 @else
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200">Consumable</span>
                                 @endif
                             </td>
-                            <td class="px-4 text-right font-mono tabular-nums text-[#171717]">{{ $item->quantity }}</td>
-                            <td class="px-4 text-right font-mono tabular-nums text-[#171717]">{{ $item->converted_qty }}</td>
-                            <td class="px-4 text-right font-mono tabular-nums font-semibold text-[#432dd7]">{{ $item->remainingQty() }}</td>
-                            <td class="px-4 text-right font-mono tabular-nums text-[#171717]">
+                            <td class="px-4 text-right font-mono tabular-nums text-onyx">{{ $item->quantity }}</td>
+                            <td class="px-4 text-right font-mono tabular-nums text-onyx">{{ $item->converted_qty }}</td>
+                            <td class="px-4 text-right font-mono tabular-nums font-semibold text-brand">{{ $item->remainingQty() }}</td>
+                            <td class="px-4 text-right font-mono tabular-nums text-onyx">
                                 Rp {{ number_format((float) $item->unit_cost, 2, ',', '.') }}
                             </td>
                             <td class="px-4 text-center">
                                 <a href="{{ route('conversions.create', $item) }}"
-                                   class="inline-flex items-center rounded-md border border-[#a6a5fe] bg-[#d7defd] px-3 py-1.5 text-[12px] font-medium text-[#0a0a0a] hover:bg-[#c6d2ff]">
+                                   class="inline-flex items-center rounded-md border border-brand-border bg-brand-soft px-3 py-1.5 text-[12px] font-medium text-near-black hover:bg-emerald-100">
                                     Konversi
                                 </a>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-4 py-10 text-center text-[13px] text-[#737373]">
+                            <td colspan="8" class="px-4 py-10 text-center text-[13px] text-slate">
                                 Tidak ada unit yang menunggu konversi.
                             </td>
                         </tr>
