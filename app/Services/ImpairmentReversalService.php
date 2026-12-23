@@ -142,6 +142,8 @@ class ImpairmentReversalService
                     $asset->asset_name,
                     $asset->asset_code
                 ),
+                'source_type'      => 'impairment_reversal',
+                'source_code'      => $asset->asset_code,
             ]);
 
             JournalDetail::create([

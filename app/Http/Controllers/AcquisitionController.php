@@ -17,17 +17,26 @@ class AcquisitionController extends Controller
         private readonly AcquisitionService $acquisitionService
     ) {}
 
-    public function index(): View
+    public function index(\Illuminate\Http\Request $request): View
     {
+        $search = trim((string) $request->query('q', ''));
+
         $acquisitions = Acquisition::with('journal')
             ->withCount('items')
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(fn ($sub) => $sub
+                    ->where('acquisition_code', 'like', "%{$search}%")
+                    ->orWhere('vendor_name', 'like', "%{$search}%")
+                    ->orWhere('invoice_no', 'like', "%{$search}%"));
+            })
             ->latest('acquisition_id')
-            ->paginate(15);
+            ->paginate(15)
+            ->withQueryString();
 
         $totalValue = (float) Acquisition::sum('total_amount');
         $totalCount = Acquisition::count();
 
-        return view('acquisitions.index', compact('acquisitions', 'totalValue', 'totalCount'));
+        return view('acquisitions.index', compact('acquisitions', 'totalValue', 'totalCount', 'search'));
     }
 
     public function create(): View
@@ -76,11 +85,18 @@ class AcquisitionController extends Controller
             'name' => $consumable?->account_name ?? 'Perlengkapan & Bahan Habis Pakai',
         ];
 
+        $clearing = $accounts->get('1-2105');
+        $clearingAccount = [
+            'code' => $clearing?->account_code ?? '1-2105',
+            'name' => $clearing?->account_name ?? 'Aset Tetap Belum Dikonversi',
+        ];
+
         return view('acquisitions.create', compact(
             'categories',
             'categoryMap',
             'paymentMap',
-            'consumableAccount'
+            'consumableAccount',
+            'clearingAccount'
         ));
     }
 
@@ -106,6 +122,7 @@ class AcquisitionController extends Controller
             'items.assets',
             'items.consumableItems',
             'journal.details.account',
+            'journals' => fn ($q) => $q->where('source_type', 'conversion')->with('details.account')->orderBy('journal_id'),
             'payments.journal:journal_id,no_ref,transaction_date',
             'payments.paymentAccount:account_id,account_code,account_name',
         ]);

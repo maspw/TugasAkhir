@@ -168,17 +168,17 @@ class AssetDisposalTest extends TestCase
         $this->assertEquals(-40000000.00, (float) $disposal->gain_loss_amount);
 
         // Debit 1-2195 (20jt) + Debit 5-1300 (40jt) === Kredit 1-2100 (60jt)
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $disposal->journal_id,
             'debit'      => '20000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $disposal->journal_id,
             'debit'      => '40000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $disposal->journal_id,
             'debit'      => '0.00',
             'kredit'     => '60000000.00',

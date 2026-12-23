@@ -27,13 +27,15 @@ class StoreDepreciationRequest extends FormRequest
                     return;
                 }
 
-                $minPeriod = app(DepreciationService::class)
-                    ->minimumPeriod((int) $this->user()?->tenant_id);
+                $tenantId = (int) $this->user()?->tenant_id;
+                $period = (string) $this->input('period');
+                $minPeriod = app(DepreciationService::class)->minimumPeriod($tenantId);
+                $alreadyPosted = app(\App\Services\PeriodLockService::class)->isDepreciationPeriodPosted($tenantId, $period);
 
-                if ((string) $this->input('period') < $minPeriod) {
+                if ($alreadyPosted || $period < $minPeriod) {
                     $validator->errors()->add(
                         'period',
-                        'Periode penyusutan tidak boleh mundur dari periode tutup buku terakhir atau sebelum tanggal perolehan aset.'
+                        'Periode penyusutan ini sudah diposting / terkunci atau tidak boleh mundur dari periode penyusutan sebelumnya.'
                     );
                 }
             },

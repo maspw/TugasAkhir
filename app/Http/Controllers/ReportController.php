@@ -2,23 +2,157 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AcquisitionItem;
 use App\Models\Asset;
 use App\Models\AssetCategory;
 use App\Models\AssetDisposal;
+use App\Models\ChartOfAccount;
 use App\Models\Depreciation;
 use App\Models\Impairment;
 use App\Models\ImpairmentReversal;
+use App\Models\JournalEntry;
 use App\Models\PostAcquisitionCost;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ReportController extends Controller
 {
+    /**
+     * Laporan Manajemen — Stok Barang Akuisisi yang Belum Dikonversi.
+     */
+    public function unconvertedItems(Request $request): View
+    {
+        $filters = $request->validate([
+            'category_id' => ['nullable', 'integer'],
+            'item_type'   => ['nullable', Rule::in(['fixed_asset', 'consumable'])],
+        ]);
+
+        $tenantId = (int) auth()->user()->tenant_id;
+        $categoryFilter = $filters['category_id'] ?? null;
+        $itemTypeFilter = $filters['item_type'] ?? null;
+
+        $categories = AssetCategory::orderBy('category_name')
+            ->get(['category_id', 'category_code', 'category_name']);
+
+        $items = $this->queryUnconvertedItems($tenantId, $categoryFilter, $itemTypeFilter);
+
+        // Hitung juga total seluruh item belum dikonversi milik tenant untuk tie-out COA 1-2105
+        $allUnconverted = ($categoryFilter || $itemTypeFilter)
+            ? $this->queryUnconvertedItems($tenantId, null, null)
+            : $items;
+
+        $totalRows = $items->count();
+        $totalRemainingUnits = (int) $items->sum('remaining_qty');
+        $totalRemainingValue = round((float) $items->sum('remaining_value'), 2);
+
+        $fixedAssetClearingValue = round(
+            (float) $allUnconverted->where('item_type', 'fixed_asset')->sum('remaining_value'),
+            2
+        );
+
+        $clearingLedgerBalance = $this->calculateClearingAccountBalance($tenantId);
+
+        $kpis = [
+            'total_rows'                 => $totalRows,
+            'total_remaining_units'      => $totalRemainingUnits,
+            'total_remaining_value'      => $totalRemainingValue,
+            'fixed_asset_clearing_value' => $fixedAssetClearingValue,
+            'clearing_ledger_balance'    => $clearingLedgerBalance,
+            'is_reconciled'              => abs($fixedAssetClearingValue - $clearingLedgerBalance) < 0.01,
+        ];
+
+        return view('reports.unconverted-items', [
+            'items'          => $items,
+            'categories'     => $categories,
+            'categoryFilter' => $categoryFilter,
+            'itemTypeFilter' => $itemTypeFilter,
+            'kpis'           => $kpis,
+        ]);
+    }
+
+    /**
+     * Export Laporan Barang Belum Dikonversi ke CSV.
+     */
+    public function exportUnconvertedItemsCsv(Request $request): StreamedResponse
+    {
+        $filters = $request->validate([
+            'category_id' => ['nullable', 'integer'],
+            'item_type'   => ['nullable', Rule::in(['fixed_asset', 'consumable'])],
+        ]);
+
+        $tenantId = (int) auth()->user()->tenant_id;
+        $categoryFilter = $filters['category_id'] ?? null;
+        $itemTypeFilter = $filters['item_type'] ?? null;
+
+        $items = $this->queryUnconvertedItems($tenantId, $categoryFilter, $itemTypeFilter);
+        $filename = 'laporan-stok-belum-dikonversi-' . now()->format('Ymd') . '.csv';
+
+        return response()->streamDownload(function () use ($items) {
+            $handle = fopen('php://output', 'w');
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, ['LAPORAN MANAJEMEN - STOK BARANG BELUM DIKONVERSI']);
+            fputcsv($handle, ['Tanggal Cetak', now()->format('Y-m-d H:i')]);
+            fputcsv($handle, []);
+            fputcsv($handle, [
+                'KODE ACQ',
+                'TANGGAL AKUISISI',
+                'VENDOR',
+                'NO. FAKTUR VENDOR',
+                'NAMA BARANG',
+                'TIPE ITEM',
+                'KATEGORI',
+                'QTY BELI',
+                'SUDAH DIKONVERSI',
+                'SISA DI GUDANG',
+                'HARGA SATUAN (RP)',
+                'TOTAL NILAI SISA (RP)',
+            ]);
+
+            foreach ($items as $item) {
+                fputcsv($handle, [
+                    $item->acquisition_code,
+                    Carbon::parse($item->acquisition_date)->format('Y-m-d'),
+                    $item->vendor_name,
+                    $item->invoice_no ?? '-',
+                    $item->item_name,
+                    $item->item_type === 'fixed_asset' ? 'Aset Tetap' : 'Consumable',
+                    $item->category_name ? "[{$item->category_code}] {$item->category_name}" : '-',
+                    (int) $item->quantity,
+                    (int) $item->converted_qty,
+                    (int) $item->remaining_qty,
+                    number_format((float) $item->unit_cost, 2, ',', '.'),
+                    number_format((float) $item->remaining_value, 2, ',', '.'),
+                ]);
+            }
+
+            fputcsv($handle, []);
+            fputcsv($handle, [
+                'TOTAL',
+                '',
+                '',
+                '',
+                '',
+                '',
+                '',
+                (int) $items->sum('quantity'),
+                (int) $items->sum('converted_qty'),
+                (int) $items->sum('remaining_qty'),
+                '',
+                number_format((float) $items->sum('remaining_value'), 2, ',', '.'),
+            ]);
+
+            fclose($handle);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
     /**
      * Kartu Aset Tetap — riwayat mutasi lengkap satu aset (Tabel 2.11 & 2.12).
      */
@@ -35,8 +169,6 @@ class ReportController extends Controller
                 'end_date.after_or_equal' => 'Tanggal akhir tidak boleh lebih awal dari tanggal mulai.',
             ]);
         } catch (ValidationException $e) {
-            // GET + redirect()->back() memantul ke URL berfilter yang sama (loop);
-            // arahkan ke halaman bersih sambil menampilkan pesan validasi.
             return redirect()
                 ->route('reports.asset-card')
                 ->withErrors($e->errors())
@@ -53,14 +185,39 @@ class ReportController extends Controller
             ->get(['category_id', 'category_code', 'category_name']);
 
         // Dropdown unit aset mengikuti kategori terpilih (isolasinya tetap lewat tenant scope).
-        $assets = Asset::where('tenant_id', $tenantId)
+        $assets = Asset::with('category:category_id,category_code,category_name')
+            ->where('tenant_id', $tenantId)
             ->when($categoryFilter, fn ($query) => $query->where('category_id', $categoryFilter))
+            ->orderBy('category_id')
             ->orderBy('asset_code')
-            ->get(['asset_id', 'asset_code', 'asset_name', 'category_id', 'acquisition_date', 'acquisition_cost', 'book_value', 'residual_value', 'depreciation_method', 'status']);
+            ->get([
+                'asset_id',
+                'asset_code',
+                'asset_name',
+                'category_id',
+                'acquisition_date',
+                'conversion_date',
+                'acquisition_cost',
+                'book_value',
+                'residual_value',
+                'depreciation_method',
+                'status',
+            ]);
+
+        // Kelompokkan opsi aset per kategori untuk <optgroup> ketika filter kategori tidak aktif
+        $groupedAssets = $assets
+            ->groupBy(function (Asset $item): string {
+                if ($item->category) {
+                    return "[{$item->category->category_code}] {$item->category->category_name}";
+                }
+
+                return 'Tanpa Kategori';
+            })
+            ->sortKeys();
 
         $selectedAssetId = $request->query('asset_id');
         $asset = $selectedAssetId
-            ? Asset::with('category')->where('asset_id', $selectedAssetId)->first()
+            ? Asset::with(['category', 'acquisitionItem.acquisition'])->where('asset_id', $selectedAssetId)->first()
             : null;
 
         abort_if($selectedAssetId && ! $asset, 404);
@@ -71,7 +228,9 @@ class ReportController extends Controller
         }
 
         if (! $asset && $assets->isNotEmpty()) {
-            $asset = Asset::with('category')->where('asset_id', $assets->first()->asset_id)->first();
+            $asset = Asset::with(['category', 'acquisitionItem.acquisition'])
+                ->where('asset_id', $assets->first()->asset_id)
+                ->first();
         }
 
         $timeline = $asset ? $this->buildTimeline($asset) : null;
@@ -86,16 +245,17 @@ class ReportController extends Controller
         $summary = $timeline ? $this->summaryAfterFilter($rows, $opening) : null;
 
         return view('reports.asset-card', [
-            'categories' => $categories,
-            'assets' => $assets,
-            'asset' => $asset,
-            'rows' => $rows,
-            'opening' => $opening,
-            'summary' => $summary,
-            'identity' => $asset ? $this->buildIdentity($asset) : null,
+            'categories'     => $categories,
+            'assets'         => $assets,
+            'groupedAssets'  => $groupedAssets,
+            'asset'          => $asset,
+            'rows'           => $rows,
+            'opening'        => $opening,
+            'summary'        => $summary,
+            'identity'       => $asset ? $this->buildIdentity($asset) : null,
             'categoryFilter' => $categoryFilter,
-            'startDate' => $startDate,
-            'endDate' => $endDate,
+            'startDate'      => $startDate,
+            'endDate'        => $endDate,
         ]);
     }
 
@@ -123,7 +283,7 @@ class ReportController extends Controller
                 ->withErrors($e->errors());
         }
 
-        $asset = Asset::with('category')
+        $asset = Asset::with(['category', 'acquisitionItem.acquisition'])
             ->where('asset_id', $request->query('asset_id'))
             ->firstOrFail();
 
@@ -147,10 +307,13 @@ class ReportController extends Controller
             fputcsv($handle, ['Kode Aset', $identity['asset_code']]);
             fputcsv($handle, ['Nama Aset', $identity['asset_name']]);
             fputcsv($handle, ['Kategori', $identity['category_name']]);
+            fputcsv($handle, ['Kode Akuisisi (ACQ)', $identity['acquisition_code']]);
             fputcsv($handle, ['Lokasi Aset', $identity['location']]);
             fputcsv($handle, ['Tanggal Perolehan', $identity['acquisition_date']]);
+            fputcsv($handle, ['Tanggal Konversi', $identity['conversion_date']]);
             fputcsv($handle, ['Metode Penyusutan', $identity['method_label']]);
             fputcsv($handle, ['Masa Manfaat', $identity['useful_life_label']]);
+            fputcsv($handle, ['Riwayat Frekuensi Penyusutan', $identity['frequency_label']]);
             fputcsv($handle, ['Nilai Perolehan (Rp)', $identity['acquisition_cost']]);
             fputcsv($handle, ['Nilai Residu (Rp)', $identity['residual_value']]);
             fputcsv($handle, ['Estimasi Beban Bulan Berikutnya (Rp)', $identity['monthly_estimate']]);
@@ -172,6 +335,7 @@ class ReportController extends Controller
             fputcsv($handle, []);
             fputcsv($handle, [
                 'PERIODE',
+                'URUTAN PENYUSUTAN',
                 'TRANSAKSI / KETERANGAN',
                 'BEBAN PENYUSUTAN (RP)',
                 'AKUMULASI PENYUSUTAN (RP)',
@@ -182,6 +346,7 @@ class ReportController extends Controller
             foreach ($rows as $row) {
                 fputcsv($handle, [
                     $row['period'],
+                    $row['depreciation_sequence'] ? 'Ke-' . $row['depreciation_sequence'] : '-',
                     $row['description'],
                     number_format($row['depreciation_amount'], 2, ',', '.'),
                     number_format($row['accumulated_depreciation'], 2, ',', '.'),
@@ -201,13 +366,75 @@ class ReportController extends Controller
     }
 
     /**
+     * Query daftar acquisition_items yang belum dikonversi penuh milik tenant aktif.
+     */
+    private function queryUnconvertedItems(int $tenantId, ?int $categoryId, ?string $itemType): Collection
+    {
+        return AcquisitionItem::query()
+            ->join('acquisitions', 'acquisitions.acquisition_id', '=', 'acquisition_items.acquisition_id')
+            ->leftJoin('asset_categories', 'asset_categories.category_id', '=', 'acquisition_items.category_id')
+            ->where('acquisitions.tenant_id', $tenantId)
+            ->whereColumn('acquisition_items.converted_qty', '<', 'acquisition_items.quantity')
+            ->when($categoryId, fn ($q) => $q->where('acquisition_items.category_id', $categoryId))
+            ->when($itemType, fn ($q) => $q->where('acquisition_items.item_type', $itemType))
+            ->orderBy('acquisitions.acquisition_date')
+            ->orderBy('acquisitions.acquisition_id')
+            ->orderBy('acquisition_items.acquisition_item_id')
+            ->get([
+                'acquisition_items.acquisition_item_id',
+                'acquisition_items.acquisition_id',
+                'acquisition_items.item_type',
+                'acquisition_items.item_name',
+                'acquisition_items.category_id',
+                'acquisition_items.quantity',
+                'acquisition_items.converted_qty',
+                'acquisition_items.unit_cost',
+                'acquisitions.acquisition_code',
+                'acquisitions.invoice_no',
+                'acquisitions.vendor_name',
+                'acquisitions.acquisition_date',
+                'asset_categories.category_code',
+                'asset_categories.category_name',
+            ])
+            ->map(function ($row) {
+                $remainingQty = max(0, (int) $row->quantity - (int) $row->converted_qty);
+                $row->remaining_qty = $remainingQty;
+                $row->remaining_value = round($remainingQty * (float) $row->unit_cost, 2);
+
+                return $row;
+            });
+    }
+
+    /**
+     * Hitung saldo buku besar akun perantara 1-2105 (Debit - Kredit) untuk rekonsiliasi.
+     */
+    private function calculateClearingAccountBalance(int $tenantId): float
+    {
+        $account = ChartOfAccount::withoutGlobalScopes()
+            ->where('tenant_id', $tenantId)
+            ->where('account_code', '1-2105')
+            ->first();
+
+        if (! $account) {
+            return 0.0;
+        }
+
+        $totals = JournalEntry::query()
+            ->join('journal_headers', 'journal_entries.journal_id', '=', 'journal_headers.journal_id')
+            ->where('journal_headers.tenant_id', $tenantId)
+            ->where('journal_entries.account_id', $account->account_id)
+            ->selectRaw('COALESCE(SUM(journal_entries.debit), 0) as sum_debit, COALESCE(SUM(journal_entries.kredit), 0) as sum_kredit')
+            ->first();
+
+        return round((float) ($totals->sum_debit ?? 0) - (float) ($totals->sum_kredit ?? 0), 2);
+    }
+
+    /**
      * Gabungkan seluruh siklus hidup aset menjadi satu timeline kronologis
      * beserta saldo berjalan (akumulasi penyusutan, impairment, nilai buku netto).
      */
     private function buildTimeline(Asset $asset): array
     {
-        // acquisition_cost pada assets sudah termasuk kapitalisasi CapEx.
-        // Kurangi total CapEx agar baris "Perolehan Awal" tetap memakai nilai asli.
         $capexRecords = collect();
 
         if (Schema::hasTable('post_acquisition_costs')) {
@@ -265,7 +492,7 @@ class ReportController extends Controller
                         'sort_date' => $date->copy(),
                         'priority' => 3,
                         'period' => $dep->period,
-                        'description' => null, // diisi urutan bulan saat rekonsiliasi saldo
+                        'description' => null,
                         'type' => 'depreciation',
                         'cash_out' => 0.0,
                         'depreciation_amount' => (float) $dep->depreciation_amount,
@@ -360,6 +587,8 @@ class ReportController extends Controller
         $monthCounter = 0;
 
         foreach ($events as $event) {
+            $depSequence = null;
+
             switch ($event['type']) {
                 case 'capex':
                     $capitalizedCost += $event['cash_out'];
@@ -371,6 +600,7 @@ class ReportController extends Controller
 
                 case 'depreciation':
                     $monthCounter++;
+                    $depSequence = $monthCounter;
                     $accumulatedDepreciation = max(
                         $accumulatedDepreciation,
                         (float) $event['accumulated_depreciation_value']
@@ -386,6 +616,7 @@ class ReportController extends Controller
             $rows[] = [
                 'date' => $event['sort_date']->toDateString(),
                 'period' => $event['period'],
+                'depreciation_sequence' => $depSequence,
                 'description' => $event['description'],
                 'acquisition_cost' => round($acquisitionCost + $capitalizedCost, 2),
                 'depreciation_amount' => round($event['depreciation_amount'], 2),
@@ -421,6 +652,10 @@ class ReportController extends Controller
         $bookValue = (float) $asset->book_value;
         $residualValue = (float) $asset->residual_value;
 
+        $depreciationCount = Schema::hasTable('depreciations')
+            ? Depreciation::where('asset_id', $asset->asset_id)->count()
+            : 0;
+
         if ($asset->status !== 'active' || ! $isDepreciable || $months <= 0 || $bookValue <= $residualValue) {
             $monthlyEstimate = 0.0;
         } else {
@@ -428,26 +663,47 @@ class ReportController extends Controller
                 $rate = 2 / ($months / 12);
                 $calculated = ($bookValue * $rate) / 12;
             } else {
-                $calculated = ((float) $asset->acquisition_cost - $residualValue) / $months;
+                $hasAdjustment = (Schema::hasTable('impairments') && Impairment::where('asset_id', $asset->asset_id)->exists())
+                    || (Schema::hasTable('impairment_reversals') && ImpairmentReversal::where('asset_id', $asset->asset_id)->exists())
+                    || (Schema::hasTable('post_acquisition_costs') && PostAcquisitionCost::where('asset_id', $asset->asset_id)->whereIn('cost_type', ['CAPITAL_EXPENDITURE', 'CAPEX', 'capex'])->exists());
+
+                if ($hasAdjustment) {
+                    $remainingMonths = max(1, $months - $depreciationCount);
+                    $calculated = ($bookValue - $residualValue) / $remainingMonths;
+                } else {
+                    $calculated = ((float) $asset->acquisition_cost - $residualValue) / $months;
+                }
             }
 
             $maxDepreciable = max(0.0, $bookValue - $residualValue);
             $monthlyEstimate = min($calculated, $maxDepreciable);
         }
 
+        $conversionDateObj = $asset->conversion_date ?? $asset->acquisition_date;
+        $sourceAcquisition = $asset->acquisitionItem?->acquisition;
+
         return [
-            'asset_code' => $asset->asset_code,
-            'asset_name' => $asset->asset_name,
-            'category_name' => $category?->category_name ?? '—',
-            'location' => $asset->getAttribute('location') ?: '—',
-            'acquisition_date' => $asset->acquisition_date->locale('id')->translatedFormat('d F Y'),
-            'method_label' => $methodLabel,
-            'useful_life_label' => $isDepreciable
+            'asset_code'         => $asset->asset_code,
+            'asset_name'         => $asset->asset_name,
+            'category_name'      => $category?->category_name ?? '—',
+            'location'           => $asset->getAttribute('location') ?: '—',
+            'acquisition_code'   => $sourceAcquisition?->acquisition_code ?? '—',
+            'acquisition_id'     => $sourceAcquisition?->acquisition_id,
+            'acquisition_date'   => $asset->acquisition_date->locale('id')->translatedFormat('d F Y'),
+            'conversion_date'    => $conversionDateObj ? $conversionDateObj->locale('id')->translatedFormat('d F Y') : '—',
+            'method_label'       => $methodLabel,
+            'useful_life_label'  => $isDepreciable
                 ? "{$years} Tahun (".($months).' Bulan)'
                 : '— (Tidak Disusutkan)',
-            'acquisition_cost' => (float) $asset->acquisition_cost,
-            'residual_value' => (float) $asset->residual_value,
-            'monthly_estimate' => round($monthlyEstimate, 2),
+            'depreciation_count' => $depreciationCount,
+            'useful_life_months' => $months,
+            'is_depreciable'     => $isDepreciable,
+            'frequency_label'    => $isDepreciable
+                ? "Sudah Didepresiasi: {$depreciationCount} kali (dari {$months} bulan umur ekonomis)"
+                : 'Tidak Disusutkan (Non-Depreciable)',
+            'acquisition_cost'   => (float) $asset->acquisition_cost,
+            'residual_value'     => (float) $asset->residual_value,
+            'monthly_estimate'   => round($monthlyEstimate, 2),
         ];
     }
 

@@ -70,8 +70,9 @@ class AcquisitionConversionController extends Controller
                     $result['quantity']
                 )
                 : sprintf(
-                    'Berhasil menetapkan %d unit menjadi aset tetap. Tidak ada jurnal tambahan.',
-                    $result['quantity']
+                    'Berhasil mengonversi %d unit menjadi aset tetap dan memposting jurnal konversi (%s).',
+                    $result['quantity'],
+                    $result['journal']?->no_ref ?? 'CNV'
                 );
 
             return redirect()

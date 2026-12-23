@@ -55,13 +55,29 @@
         </div>
     </div>
 
+    {{-- Search Bar --}}
+    <form method="GET" action="{{ route('acquisitions.index') }}" class="mb-4 flex flex-col sm:flex-row gap-2">
+        <input type="text" name="q" value="{{ $search ?? '' }}"
+               placeholder="Cari Kode ACQ, Vendor, atau No. Faktur Vendor..."
+               class="h-9 flex-1 rounded-md border border-mist bg-surface px-3 text-sm text-onyx placeholder:text-slate focus:border-brand focus:outline-none">
+        <button type="submit" class="h-9 px-4 rounded-md bg-brand hover:bg-brand-hover text-white text-sm font-medium transition-colors cursor-pointer">
+            Cari
+        </button>
+        @if(!empty($search))
+            <a href="{{ route('acquisitions.index') }}" class="inline-flex items-center justify-center h-9 px-3 rounded-md border border-mist bg-surface text-sm text-slate hover:bg-fog">
+                Reset
+            </a>
+        @endif
+    </form>
+
     {{-- Document Table --}}
     <div class="rounded-xl border border-mist bg-surface overflow-hidden">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse">
                 <thead>
                     <tr class="bg-fog border-b border-mist h-[40px]">
-                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-slate">No. Faktur</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-slate">Kode ACQ</th>
+                        <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-slate">Faktur Vendor</th>
                         <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-slate">Vendor / Pemberi</th>
                         <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-slate">Tanggal</th>
                         <th class="px-4 text-[12px] font-semibold uppercase tracking-wider text-slate">Sumber</th>
@@ -74,7 +90,12 @@
                 <tbody class="divide-y divide-mist text-sm">
                     @forelse($acquisitions as $acq)
                         <tr class="h-[44px] hover:bg-paper transition-colors">
-                            <td class="px-4 py-2.5 font-mono text-xs font-medium tabular-nums text-onyx whitespace-nowrap">
+                            <td class="px-4 py-2.5 font-mono text-xs font-semibold tabular-nums text-brand whitespace-nowrap">
+                                <a href="{{ route('acquisitions.show', $acq->acquisition_id) }}" class="hover:underline">
+                                    {{ $acq->acquisition_code }}
+                                </a>
+                            </td>
+                            <td class="px-4 py-2.5 font-mono text-xs tabular-nums text-iron whitespace-nowrap">
                                 {{ $acq->invoice_no ?: '—' }}
                             </td>
                             <td class="px-4 py-2.5">
@@ -115,7 +136,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="8" class="px-4 py-12 text-center">
+                            <td colspan="9" class="px-4 py-12 text-center">
                                 <p class="text-sm font-medium text-onyx">Belum ada dokumen perolehan aset</p>
                                 <p class="mt-1 text-xs text-slate">
                                     Klik tombol <strong>Catat Perolehan Baru</strong> untuk merekam item dan membentuk jurnal umum otomatis.

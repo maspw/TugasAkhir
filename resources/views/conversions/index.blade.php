@@ -15,7 +15,7 @@
                     Konversi &amp; Penetapan
                 </h1>
                 <p class="mt-1 text-[13px] text-slate">
-                    Aset tetap dibentuk per unit fisik, consumable dicatat ke persediaan. Proses ini tidak membuat jurnal baru.
+                    Konversi aset tetap membentuk unit fisik beserta jurnal reklasifikasi (<span class="font-mono">CNV</span>) dari akun <span class="font-mono">1-2105</span> ke akun aset kategori; consumable dicatat ke persediaan.
                 </p>
             </div>
 
@@ -59,10 +59,10 @@
                             </td>
                             <td class="px-4">
                                 <a href="{{ route('acquisitions.show', $item->acquisition_id) }}"
-                                   class="font-mono text-[12px] text-brand hover:underline">
-                                    {{ $item->acquisition?->invoice_no ?? '—' }}
+                                   class="font-mono text-[12px] font-semibold text-brand hover:underline">
+                                    {{ $item->acquisition?->acquisition_code ?? '—' }}
                                 </a>
-                                <p class="text-[11px] text-slate">{{ $item->acquisition?->vendor_name }}</p>
+                                <p class="text-[11px] text-slate">{{ $item->acquisition?->vendor_name }} @if($item->acquisition?->invoice_no)&middot; <span class="font-mono">{{ $item->acquisition->invoice_no }}</span>@endif</p>
                             </td>
                             <td class="px-4">
                                 @if ($item->isFixedAsset())

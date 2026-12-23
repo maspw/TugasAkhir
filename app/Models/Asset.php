@@ -22,6 +22,7 @@ class Asset extends Model
         'asset_code',
         'asset_name',
         'acquisition_date',
+        'conversion_date',
         'acquisition_cost',
         'book_value',
         'accumulated_depreciation',
@@ -32,8 +33,9 @@ class Asset extends Model
     ];
 
     protected $casts = [
-        'acquisition_date'      => 'date',
-        'acquisition_cost'      => 'decimal:2',
+        'acquisition_date'         => 'date',
+        'conversion_date'          => 'date',
+        'acquisition_cost'         => 'decimal:2',
         'book_value'            => 'decimal:2',
         'accumulated_depreciation' => 'decimal:2',
         'accumulated_impairment' => 'decimal:2',
@@ -44,6 +46,12 @@ class Asset extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (Asset $asset) {
+            if (empty($asset->conversion_date) && ! empty($asset->acquisition_date)) {
+                $asset->conversion_date = $asset->acquisition_date;
+            }
+        });
+
         // Umur ekonomis ditetapkan sekali saat konversi; edit master tidak boleh mengubahnya.
         static::updating(function (Asset $asset) {
             if ($asset->useful_life_locked && $asset->isDirty('useful_life_months')) {

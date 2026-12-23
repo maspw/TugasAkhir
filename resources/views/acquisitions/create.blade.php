@@ -34,6 +34,7 @@
             categoryMap: {{ Js::from($categoryMap) }},
             paymentMap: {{ Js::from($paymentMap) }},
             consumable: {{ Js::from($consumableAccount) }},
+            clearing: {{ Js::from($clearingAccount) }},
             initialItems: {{ Js::from($oldItems) }},
             initialSource: '{{ old('source_type', 'cash') }}',
             initialDate: '{{ old('acquisition_date', now()->toDateString()) }}'
@@ -338,8 +339,8 @@
             </div>
 
             <p class="mt-3 text-[11px] leading-relaxed text-slate">
-                Debit dikelompokkan per akun: aset tetap mengikuti akun kategori (<span class="font-mono">1-21xx</span>),
-                consumable ke <span class="font-mono">1-14xx</span>. Pratinjau memastikan <span class="font-mono">&Sigma; Debit = &Sigma; Kredit</span>.
+                Jurnal Tahap 1: item aset tetap didebit ke akun perantara <span class="font-mono">1-2105</span> (Aset Tetap Belum Dikonversi),
+                consumable ke <span class="font-mono">1-14xx</span>. Saat unit dikonversi ke register aset, sistem memposting jurnal reklasifikasi Tahap 2 (<span class="font-mono">CNV</span>) ke akun aset kategori (<span class="font-mono">1-21xx</span>).
             </p>
         </div>
     </div>
@@ -350,6 +351,7 @@
                 categoryMap: config.categoryMap,
                 paymentMap: config.paymentMap,
                 consumable: config.consumable,
+                clearing: config.clearing || { code: '1-2105', name: 'Aset Tetap Belum Dikonversi' },
                 sourceType: config.initialSource || 'cash',
                 acquisitionDate: config.initialDate,
                 items: [],
@@ -392,7 +394,7 @@
                     if (item.item_type === 'consumable') {
                         return this.consumable;
                     }
-                    return this.categoryMap[item.category_id] || { code: '1-2100', name: 'Aset Tetap' };
+                    return this.clearing;
                 },
 
                 lineTotal(item) {

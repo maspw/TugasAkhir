@@ -102,13 +102,15 @@ class LegacyAssetImportTest extends TestCase
 
         $this->assertSame('2024-01', $service->minimumPeriod($this->tenant->tenant_id));
 
-        $preview = $service->previewBatch($this->tenant->tenant_id, '2024-01');
-
-        $this->assertSame(2, $preview['eligible_count']);
-        $this->assertTrue($preview['items']->contains(
+        $previewJan = $service->previewBatch($this->tenant->tenant_id, '2024-01');
+        $this->assertSame(1, $previewJan['eligible_count']);
+        $this->assertTrue($previewJan['items']->contains(
             fn (array $item) => $item['asset']->asset_code === $codeA
         ));
-        $this->assertGreaterThan(0, $preview['total_depreciation']);
+
+        $previewFeb = $service->previewBatch($this->tenant->tenant_id, '2024-02');
+        $this->assertSame(2, $previewFeb['eligible_count']);
+        $this->assertGreaterThan(0, $previewFeb['total_depreciation']);
     }
 
     public function test_one_unbalanced_row_rolls_back_the_entire_file(): void

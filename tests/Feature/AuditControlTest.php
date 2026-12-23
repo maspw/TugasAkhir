@@ -47,6 +47,7 @@ class AuditControlTest extends TestCase
 
         $coas = [
             ['1-1100', 'Kas / Bank', 'Aset Lancar', 'debit'],
+            ['1-2105', 'Aset Tetap Belum Dikonversi', 'Aset Tidak Lancar', 'debit'],
             ['1-2100', 'Aset Tetap – Peralatan dan Mesin', 'Aset Tidak Lancar', 'debit'],
             ['1-2190', 'Akumulasi Penyusutan Aset Tetap', 'Kontra-Aset', 'kredit'],
             ['2-1100', 'Utang Usaha', 'Liabilitas Jangka Pendek', 'kredit'],
@@ -79,7 +80,7 @@ class AuditControlTest extends TestCase
         $this->actingAs($this->user);
     }
 
-    public function test_period_lock_blocks_backdated_acquisition_and_vendor_payment(): void
+    public function test_depreciation_lock_allows_new_acquisition_but_blocks_backdated_vendor_payment_and_duplicate_depreciation(): void
     {
         Asset::withoutGlobalScopes()->create([
             'tenant_id'           => $this->tenant->tenant_id,
@@ -87,6 +88,7 @@ class AuditControlTest extends TestCase
             'asset_code'          => 'AST-IT-2026-9901',
             'asset_name'          => 'Server Uji Period Lock',
             'acquisition_date'    => '2026-11-05',
+            'conversion_date'     => '2026-11-05',
             'acquisition_cost'    => 12000000.00,
             'book_value'          => 12000000.00,
             'residual_value'      => 0.00,
@@ -112,61 +114,77 @@ class AuditControlTest extends TestCase
             'total_amount'     => 12000000.00,
         ]);
 
-        // Tutup periode 2026-12 via penyusutan (minimumPeriod = 2026-11, post 2026-11 lalu 2026-12)
+        // Posting penyusutan 2026-11 lalu 2026-12
         app(DepreciationService::class)->postBatch($this->tenant->tenant_id, '2026-11');
         app(DepreciationService::class)->postBatch($this->tenant->tenant_id, '2026-12');
 
-        $journalCountAfterClose = JournalHeader::withoutGlobalScopes()
+        // 1. Akuisisi baru di bulan Desember (2026-12-20) TIDAK boleh diblokir oleh posting penyusutan Desember
+        $newAcq = app(AcquisitionService::class)->recordAcquisition([
+            'source_type'      => Acquisition::SOURCE_CASH,
+            'acquisition_date' => '2026-12-20',
+            'vendor_name'      => 'PT Akuisisi Akhir Tahun',
+            'items'            => [
+                [
+                    'item_type'   => 'fixed_asset',
+                    'category_id' => $this->itCategory->category_id,
+                    'item_name'   => 'Laptop Baru Desember',
+                    'quantity'    => 1,
+                    'unit_cost'   => 10000000,
+                ],
+            ],
+        ]);
+        $this->assertStringStartsWith('ACQ-202612-', $newAcq->acquisition_code);
+
+        $journalCountAfterNewAcq = JournalHeader::withoutGlobalScopes()
             ->where('tenant_id', $this->tenant->tenant_id)
             ->count();
 
-        // 1. Percobaan mencatat acquisition backdate ke 2026-12-20 harus ditolak
-        $this->expectException(DomainException::class);
+        // 2. Percobaan posting penyusutan ganda untuk periode 2026-12 wajib ditolak
+        $duplicateDepThrown = false;
         try {
-            app(AcquisitionService::class)->recordAcquisition([
-                'source_type'      => Acquisition::SOURCE_CASH,
-                'acquisition_date' => '2026-12-20',
-                'vendor_name'      => 'PT Backdate',
-                'items'            => [
-                    [
-                        'item_type'   => 'fixed_asset',
-                        'category_id' => $this->itCategory->category_id,
-                        'item_name'   => 'Laptop Backdate',
-                        'quantity'    => 1,
-                        'unit_cost'   => 10000000,
-                    ],
-                ],
-            ]);
-        } finally {
-            $this->assertSame(
-                $journalCountAfterClose,
-                JournalHeader::withoutGlobalScopes()->where('tenant_id', $this->tenant->tenant_id)->count()
-            );
-
-            // 2. Percobaan mencatat vendor_payment backdate ke 2026-12-25 juga harus ditolak
-            $paymentThrown = false;
-            try {
-                app(VendorPaymentService::class)->record([
-                    'acquisition_id' => $creditAcq->acquisition_id,
-                    'payment_date'   => '2026-12-25',
-                    'amount'         => 5000000,
-                ]);
-            } catch (DomainException) {
-                $paymentThrown = true;
-            }
-            $this->assertTrue($paymentThrown, 'VendorPaymentService wajib melempar DomainException pada periode tertutup.');
-            $this->assertSame(
-                $journalCountAfterClose,
-                JournalHeader::withoutGlobalScopes()->where('tenant_id', $this->tenant->tenant_id)->count()
-            );
+            app(DepreciationService::class)->postBatch($this->tenant->tenant_id, '2026-12');
+        } catch (\Illuminate\Validation\ValidationException) {
+            $duplicateDepThrown = true;
         }
+        $this->assertTrue($duplicateDepThrown, 'Posting penyusutan ganda pada periode yang sudah diposting wajib ditolak.');
+
+        // 3. Percobaan mencatat vendor_payment backdate ke 2026-12-25 tetap ditolak oleh PeriodLockService
+        $paymentThrown = false;
+        try {
+            app(VendorPaymentService::class)->record([
+                'acquisition_id' => $creditAcq->acquisition_id,
+                'payment_date'   => '2026-12-25',
+                'amount'         => 5000000,
+            ]);
+        } catch (DomainException) {
+            $paymentThrown = true;
+        }
+        $this->assertTrue($paymentThrown, 'VendorPaymentService wajib melempar DomainException pada periode penyusutan terkunci.');
+        $this->assertSame(
+            $journalCountAfterNewAcq,
+            JournalHeader::withoutGlobalScopes()->where('tenant_id', $this->tenant->tenant_id)->count()
+        );
     }
 
-    public function test_pre_close_unconverted_fixed_assets_gate_blocks_depreciation(): void
+    public function test_unconverted_fixed_assets_in_warehouse_do_not_block_depreciation_of_converted_assets(): void
     {
+        $convertedAsset = Asset::withoutGlobalScopes()->create([
+            'tenant_id'           => $this->tenant->tenant_id,
+            'category_id'         => $this->itCategory->category_id,
+            'asset_code'          => 'AST-IT-2026-9902',
+            'asset_name'          => 'Server Sudah Dikonversi',
+            'acquisition_date'    => '2026-12-05',
+            'conversion_date'     => '2026-12-10',
+            'acquisition_cost'    => 24000000.00,
+            'book_value'          => 24000000.00,
+            'residual_value'      => 0.00,
+            'depreciation_method' => 'declining_balance',
+            'status'              => 'active',
+        ]);
+
         $journal = JournalHeader::withoutGlobalScopes()->create([
             'tenant_id'        => $this->tenant->tenant_id,
-            'no_ref'           => 'JRN-ACQ-202612-9902',
+            'no_ref'           => 'ACQ-202612-9902',
             'transaction_date' => '2026-12-10',
             'description'      => 'Faktur Belum Konversi',
         ]);
@@ -186,18 +204,20 @@ class AuditControlTest extends TestCase
             'acquisition_id' => $acquisition->acquisition_id,
             'item_type'      => 'fixed_asset',
             'category_id'    => $this->itCategory->category_id,
-            'account_id'     => $this->assetAccount->account_id,
             'item_name'      => 'Workstation Belum Konversi',
             'quantity'       => 2,
             'converted_qty'  => 0,
             'unit_cost'      => 10000000.00,
-            'total_cost'     => 20000000.00,
         ]);
 
-        $this->expectException(DomainException::class);
-        $this->expectExceptionMessage('INV-202612-9902');
+        $depJournal = app(DepreciationService::class)->postBatch($this->tenant->tenant_id, '2026-12');
 
-        app(DepreciationService::class)->postBatch($this->tenant->tenant_id, '2026-12');
+        $this->assertStringStartsWith('JRN-DEP-202612-', $depJournal->no_ref);
+        $this->assertDatabaseHas('depreciations', [
+            'asset_id'            => $convertedAsset->asset_id,
+            'period'              => '2026-12',
+            'depreciation_amount' => '1000000.00',
+        ]);
     }
 
     public function test_ddb_declining_curve_and_salvage_floor_guard(): void

@@ -50,6 +50,7 @@ class AcquisitionConversionTest extends TestCase
         foreach ([
             ['1-1100', 'Kas / Bank', 'Aset Lancar', 'debit'],
             ['1-1400', 'Perlengkapan & Bahan Habis Pakai', 'Aset Lancar', 'debit'],
+            ['1-2105', 'Aset Tetap Belum Dikonversi', 'Aset Tidak Lancar', 'debit'],
             ['1-2100', 'Aset Tetap – Peralatan dan Mesin', 'Aset Tidak Lancar', 'debit'],
             ['1-2190', 'Akumulasi Penyusutan Aset Tetap', 'Kontra-Aset', 'kredit'],
             ['5-1100', 'Beban Penyusutan Aset Tetap', 'Beban Operasional', 'debit'],
@@ -86,7 +87,7 @@ class AcquisitionConversionTest extends TestCase
         $this->actingAs($this->user);
     }
 
-    public function test_fixed_asset_conversion_creates_one_asset_row_per_unit_without_journal(): void
+    public function test_fixed_asset_conversion_creates_one_asset_row_per_unit_and_posts_stage_two_cnv_journal(): void
     {
         $acquisition = $this->recordAcquisition([
             $this->fixedItem('Laptop Uji', $this->it, 5, '10000000'),
@@ -99,7 +100,7 @@ class AcquisitionConversionTest extends TestCase
         $journalCount = JournalHeader::withoutGlobalScopes()->count();
         $detailCount = JournalDetail::withoutGlobalScopes()->count();
 
-        $this->convert($item, ['quantity' => 5, 'condition' => 'new'])
+        $this->convert($item, ['quantity' => 5, 'condition' => 'new', 'conversion_date' => '2026-05-15'])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('acquisitions.show', $acquisition->acquisition_id));
 
@@ -120,6 +121,7 @@ class AcquisitionConversionTest extends TestCase
             $this->assertEquals('10000000.00', $asset->acquisition_cost); // per unit, bukan 50 jt
             $this->assertEquals('10000000.00', $asset->book_value);
             $this->assertEquals('0.00', $asset->accumulated_depreciation);
+            $this->assertSame('2026-05-15', $asset->conversion_date->toDateString());
             $this->assertSame('active', $asset->status);
             $this->assertSame('declining_balance', $asset->depreciation_method);
             $this->assertSame(48, $asset->useful_life_months);
@@ -127,9 +129,18 @@ class AcquisitionConversionTest extends TestCase
             $this->assertSame($item->acquisition_item_id, $asset->acquisition_item_id);
         }
 
-        // Konversi tidak boleh membentuk jurnal baru.
-        $this->assertSame($journalCount, JournalHeader::withoutGlobalScopes()->count());
-        $this->assertSame($detailCount, JournalDetail::withoutGlobalScopes()->count());
+        // Konversi fixed_asset membentuk 1 jurnal tahap 2 (CNV-...) yang memindahkan 1-2105 -> 1-2100.
+        $this->assertSame($journalCount + 1, JournalHeader::withoutGlobalScopes()->count());
+        $this->assertSame($detailCount + 2, JournalDetail::withoutGlobalScopes()->count());
+
+        $cnvJournal = JournalHeader::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant->tenant_id)
+            ->where('source_type', 'conversion')
+            ->where('acquisition_id', $acquisition->acquisition_id)
+            ->sole();
+
+        $this->assertStringStartsWith('CNV-202605-', $cnvJournal->no_ref);
+        $this->assertSame($acquisition->acquisition_code, $cnvJournal->source_code);
     }
 
     public function test_over_conversion_is_rejected_and_only_remaining_units_can_be_converted(): void
@@ -320,8 +331,9 @@ class AcquisitionConversionTest extends TestCase
 
         $this->actingAs($otherUser)
             ->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
-                'quantity'  => 1,
-                'condition' => 'new',
+                'quantity'        => 1,
+                'condition'       => 'new',
+                'conversion_date' => '2026-05-10',
             ])
             ->assertNotFound();
 
@@ -349,8 +361,9 @@ class AcquisitionConversionTest extends TestCase
             $this->actingAs($user)->get('/conversions')->assertForbidden();
             $this->actingAs($user)
                 ->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
-                    'quantity'  => 1,
-                    'condition' => 'new',
+                    'quantity'        => 1,
+                    'condition'       => 'new',
+                    'conversion_date' => '2026-05-10',
                 ])
                 ->assertForbidden();
         }
@@ -376,6 +389,10 @@ class AcquisitionConversionTest extends TestCase
 
     private function convert(AcquisitionItem $item, array $data)
     {
+        if ($item->isFixedAsset() && ! array_key_exists('conversion_date', $data)) {
+            $data['conversion_date'] = '2026-05-10';
+        }
+
         return $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', $data);
     }
 

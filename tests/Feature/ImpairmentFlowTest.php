@@ -124,12 +124,12 @@ class ImpairmentFlowTest extends TestCase
         $this->assertEquals(15000000.00, (float) $impairment->impairment_loss);
         $this->assertStringStartsWith('IMP-202611-', $impairment->journal->no_ref);
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $impairment->journal_id,
             'debit'      => '15000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $impairment->journal_id,
             'debit'      => '0.00',
             'kredit'     => '15000000.00',

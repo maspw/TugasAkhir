@@ -123,13 +123,13 @@ class PostAcquisitionCostTest extends TestCase
             ->where('account_code', '1-1100')
             ->firstOrFail();
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $cost->journal_id,
             'account_id' => $expense->account_id,
             'debit'      => '500000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $cost->journal_id,
             'account_id' => $cash->account_id,
             'debit'      => '0.00',
@@ -167,13 +167,13 @@ class PostAcquisitionCostTest extends TestCase
             ->where('account_code', '1-1100')
             ->firstOrFail();
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $cost->journal_id,
             'account_id' => $assetAccount->account_id,
             'debit'      => '2000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $cost->journal_id,
             'account_id' => $cash->account_id,
             'debit'      => '0.00',

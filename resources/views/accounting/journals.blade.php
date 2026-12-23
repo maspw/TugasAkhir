@@ -49,6 +49,7 @@
             <select name="type" class="w-full h-9 rounded-md border border-mist px-3 text-[13px] bg-surface">
                 <option value="all" {{ $type === 'all' ? 'selected' : '' }}>Semua Transaksi</option>
                 <option value="ACQ" {{ $type === 'ACQ' ? 'selected' : '' }}>Perolehan Aset (ACQ)</option>
+                <option value="CNV" {{ $type === 'CNV' ? 'selected' : '' }}>Konversi Aset Tetap (CNV)</option>
                 <option value="PAY" {{ $type === 'PAY' ? 'selected' : '' }}>Pembayaran Vendor (PAY)</option>
                 <option value="CAPEX" {{ $type === 'CAPEX' ? 'selected' : '' }}>Kapitalisasi CapEx (CAP)</option>
                 <option value="OPEX" {{ $type === 'OPEX' ? 'selected' : '' }}>Pemeliharaan OpEx (MNT)</option>

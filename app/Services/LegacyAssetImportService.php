@@ -106,13 +106,16 @@ class LegacyAssetImportService
                     continue;
                 }
 
+                $acquisitionDate = $this->parseDate($values['acquisition_date'])->toDateString();
+
                 $prepared[] = [
                     'tenant_id'                 => $tenantId,
                     'category_id'               => $categories->get(mb_strtoupper(trim($values['category_code'])))->category_id,
                     'acquisition_item_id'       => null,
                     'asset_code'                => trim($values['asset_code']),
                     'asset_name'                => trim($values['asset_name']),
-                    'acquisition_date'          => $this->parseDate($values['acquisition_date'])->toDateString(),
+                    'acquisition_date'          => $acquisitionDate,
+                    'conversion_date'           => $acquisitionDate,
                     'acquisition_cost'          => $this->parseMoney($values['acquisition_cost']) / 100,
                     'book_value'                => $this->parseMoney($values['book_value']) / 100,
                     'accumulated_depreciation'  => $this->parseMoney($values['accumulated_depreciation']) / 100,

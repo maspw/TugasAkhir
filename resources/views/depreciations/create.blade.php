@@ -31,6 +31,45 @@
         </div>
     @enderror
 
+    {{-- Parameter Tanggal Rutin & Cut-off Penyusutan --}}
+    <div class="rounded-xl border border-mist bg-surface p-5 mb-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div>
+                <p class="text-xs font-semibold text-onyx">Parameter Jadwal &amp; Cut-off Konversi Aset</p>
+                <p class="mt-0.5 text-xs text-slate">
+                    Aset yang dikonversi hingga tanggal <span class="font-mono font-semibold text-onyx">{{ $tenant?->depreciation_cutoff_day ?? 15 }}</span> mulai disusutkan pada periode berjalan (batas periode ini: <span class="font-mono text-brand">{{ $preview['cutoff_date'] ?? '—' }}</span>). Konversi setelah tanggal tersebut mulai disusutkan di bulan berikutnya.
+                </p>
+            </div>
+
+            @if(auth()->user()?->role === 'admin')
+                <form method="POST" action="{{ route('depreciations.settings.update') }}" class="flex flex-wrap items-end gap-2.5 shrink-0">
+                    @csrf
+                    @method('PUT')
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate mb-1">Tgl Posting Rutin</label>
+                        <input type="number" name="depreciation_run_day" min="1" max="28"
+                               value="{{ $tenant?->depreciation_run_day ?? 28 }}"
+                               class="w-20 h-9 rounded-md border border-mist bg-surface px-2.5 text-xs font-mono tabular-nums text-onyx">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-medium text-slate mb-1">Tgl Cut-off Konversi</label>
+                        <input type="number" name="depreciation_cutoff_day" min="1" max="28"
+                               value="{{ $tenant?->depreciation_cutoff_day ?? 15 }}"
+                               class="w-20 h-9 rounded-md border border-mist bg-surface px-2.5 text-xs font-mono tabular-nums text-onyx">
+                    </div>
+                    <button type="submit" class="h-9 px-3.5 rounded-md bg-brand hover:bg-brand-hover text-white text-xs font-medium transition-colors cursor-pointer">
+                        Simpan Parameter
+                    </button>
+                </form>
+            @else
+                <div class="flex items-center gap-3 text-xs font-mono text-iron shrink-0">
+                    <span class="px-2.5 py-1 rounded-md border border-mist bg-fog">Tgl Posting: {{ $tenant?->depreciation_run_day ?? 28 }}</span>
+                    <span class="px-2.5 py-1 rounded-md border border-mist bg-fog">Cut-off Konversi: Tgl {{ $tenant?->depreciation_cutoff_day ?? 15 }}</span>
+                </div>
+            @endif
+        </div>
+    </div>
+
     {{-- Period Selector Card --}}
     <div class="rounded-xl border border-mist bg-surface p-5 mb-6">
         <form method="GET" action="{{ route('depreciations.create') }}" class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -48,7 +87,7 @@
                            class="rounded-md border border-mist bg-surface px-3 py-2 text-sm font-mono tabular-nums text-onyx focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
                     <p class="mt-1.5 text-xs text-slate max-w-xs">
                         Periode minimum yang dapat diproses: <span class="font-mono font-medium text-iron">{{ $minPeriod }}</span>
-                        (berurutan sesuai siklus tutup buku bulanan).
+                        (periode penyusutan sebelumnya sudah diposting / terkunci).
                     </p>
                 </div>
                 <button type="submit"

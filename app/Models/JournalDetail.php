@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class JournalDetail extends Model
 {
+    protected $table = 'journal_entries';
+
     protected $primaryKey = 'journal_detail_id';
 
     protected $fillable = [

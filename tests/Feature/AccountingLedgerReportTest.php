@@ -83,26 +83,26 @@ class AccountingLedgerReportTest extends TestCase
 
     public function test_general_journal_displays_balanced_entries_and_filters_by_type(): void
     {
-        $this->postBalancedJournal($this->tenantA->tenant_id, 'ACQ-202610-0001', '2026-10-05', 'Perolehan Truk A', $this->vehicleA, $this->cashA, 100000000);
-        $this->postBalancedJournal($this->tenantA->tenant_id, 'JRN-DEP-202610-0001', '2026-10-31', 'Penyusutan Okt', $this->depExpA, $this->accDepA, 2000000);
-        $this->postBalancedJournal($this->tenantA->tenant_id, 'IMP-202611-0001', '2026-11-10', 'Impairment Truk', $this->impExpA, $this->accImpA, 5000000);
-        $this->postBalancedJournal($this->tenantA->tenant_id, 'DISP-202611-0001', '2026-11-20', 'Pelepasan Truk', $this->cashA, $this->vehicleA, 100000000);
+        $this->postBalancedJournal($this->tenantA->tenant_id, 'ACQ-202610-9801', '2026-10-05', 'Perolehan Truk A', $this->vehicleA, $this->cashA, 100000000);
+        $this->postBalancedJournal($this->tenantA->tenant_id, 'JRN-DEP-202610-9801', '2026-10-31', 'Penyusutan Okt', $this->depExpA, $this->accDepA, 2000000);
+        $this->postBalancedJournal($this->tenantA->tenant_id, 'IMP-202611-9801', '2026-11-10', 'Impairment Truk', $this->impExpA, $this->accImpA, 5000000);
+        $this->postBalancedJournal($this->tenantA->tenant_id, 'DISP-202611-9801', '2026-11-20', 'Pelepasan Truk', $this->cashA, $this->vehicleA, 100000000);
 
         $this->actingAs($this->staffA)
             ->get(route('accounting.journals'))
             ->assertOk()
             ->assertSee('BALANCED')
-            ->assertSee('ACQ-202610-0001')
-            ->assertSee('JRN-DEP-202610-0001')
-            ->assertSee('IMP-202611-0001')
-            ->assertSee('DISP-202611-0001');
+            ->assertSee('ACQ-202610-9801')
+            ->assertSee('JRN-DEP-202610-9801')
+            ->assertSee('IMP-202611-9801')
+            ->assertSee('DISP-202611-9801');
 
         // Filter type = IMP hanya menampilkan IMP
         $this->actingAs($this->pimpinanA)
             ->get(route('accounting.journals', ['type' => 'IMP']))
             ->assertOk()
-            ->assertSee('IMP-202611-0001')
-            ->assertDontSee('ACQ-202610-0001');
+            ->assertSee('IMP-202611-9801')
+            ->assertDontSee('ACQ-202610-9801');
     }
 
     public function test_general_ledger_computes_beginning_running_and_ending_balance_for_debit_and_credit_accounts(): void

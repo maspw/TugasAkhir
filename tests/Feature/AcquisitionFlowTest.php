@@ -15,7 +15,7 @@ class AcquisitionFlowTest extends TestCase
 
     public function test_guest_is_redirected_to_login(): void
     {
-        $this->get('/')->assertRedirect('/login');
+        $this->get('/')->assertOk();
         $this->get('/acquisitions')->assertRedirect('/login');
     }
 
@@ -77,8 +77,9 @@ class AcquisitionFlowTest extends TestCase
             ->count());
 
         $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
-            'quantity'  => 1,
-            'condition' => 'new',
+            'quantity'        => 1,
+            'condition'       => 'new',
+            'conversion_date' => $acquisitionDate,
         ])->assertRedirect();
 
         $asset = Asset::withoutGlobalScopes()
@@ -94,12 +95,14 @@ class AcquisitionFlowTest extends TestCase
         $this->assertSame('active', $asset->status);
         $this->assertSame($item->acquisition_item_id, $asset->acquisition_item_id);
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertStringStartsWith('ACQ-', $acquisition->acquisition_code);
+
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $acquisition->journal_id,
             'debit' => '250000000.00',
             'kredit' => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $acquisition->journal_id,
             'debit' => '0.00',
             'kredit' => '250000000.00',

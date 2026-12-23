@@ -91,7 +91,7 @@ Route::middleware('auth')->group(function () {
         ->whereNumber('acquisition')
         ->name('acquisitions.show');
 
-    // Konversi/penetapan unit dari acquisition_items: tanpa jurnal baru.
+    // Konversi/penetapan unit dari acquisition_items (jurnal tahap 2 CNV untuk fixed_asset).
     Route::middleware('role:admin,staff_aset')->group(function () {
         Route::get('conversions', [AcquisitionConversionController::class, 'index'])
             ->name('conversions.index');
@@ -132,6 +132,9 @@ Route::middleware('auth')->group(function () {
         Route::get('depreciations/create', [DepreciationController::class, 'create'])->name('depreciations.create');
         Route::post('depreciations', [DepreciationController::class, 'store'])->name('depreciations.store');
     });
+    Route::put('depreciations/settings', [DepreciationController::class, 'updateSettings'])
+        ->middleware('role:admin')
+        ->name('depreciations.settings.update');
     Route::get('depreciations/{journal}', [DepreciationController::class, 'show'])
         ->whereNumber('journal')
         ->name('depreciations.show');
@@ -139,6 +142,8 @@ Route::middleware('auth')->group(function () {
     Route::prefix('reports')->name('reports.')->group(function () {
         Route::get('asset-card', [ReportController::class, 'assetCard'])->name('asset-card');
         Route::get('asset-card/export', [ReportController::class, 'exportAssetCardCsv'])->name('asset-card.export');
+        Route::get('unconverted-items', [ReportController::class, 'unconvertedItems'])->name('unconverted-items');
+        Route::get('unconverted-items/export', [ReportController::class, 'exportUnconvertedItemsCsv'])->name('unconverted-items.export');
     });
 
     Route::prefix('accounting')->name('accounting.')->middleware('role:admin,staff_aset,pimpinan')->group(function () {

@@ -84,6 +84,8 @@ class PostAcquisitionService
                 'no_ref'           => $this->generateJournalRef($prefix, $transactionDate),
                 'transaction_date' => $transactionDate->toDateString(),
                 'description'      => $description,
+                'source_type'      => 'post_acquisition',
+                'source_code'      => $asset->asset_code,
             ]);
 
             $entries = [

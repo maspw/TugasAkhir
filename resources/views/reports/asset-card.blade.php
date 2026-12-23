@@ -18,11 +18,11 @@
         }
 
         body {
-            background: #ffffff !important;
+            background: var(--color-surface) !important;
         }
 
         .print-card {
-            border: 1px solid #e5e5e5 !important;
+            border: 1px solid var(--color-mist) !important;
             break-inside: avoid;
         }
 
@@ -48,14 +48,11 @@
     {{-- Header --}}
     <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-            <p class="text-[11px] font-semibold uppercase tracking-[0.14em] text-slate mb-1">
-                LAPORAN AKUNTANSI
-            </p>
             <h1 class="text-2xl font-semibold tracking-tight text-onyx">
                 Kartu Aset Tetap
             </h1>
             <p class="mt-1 text-[13px] text-slate">
-                Riwayat mutasi aset: perolehan, kapitalisasi, penyusutan, penurunan nilai (PSAK 48), dan pelepasan.
+                Riwayat mutasi aset: perolehan, konversi, kapitalisasi, penyusutan, penurunan nilai (PSAK 48), dan pelepasan.
             </p>
             @if ($startDate || $endDate)
                 <p class="mt-1 hidden print:block text-[12px] text-iron">
@@ -122,17 +119,29 @@
 
             <div class="lg:col-span-4">
                 <label for="asset_id" class="block text-[11px] font-semibold uppercase tracking-[0.12em] text-slate mb-1.5">
-                    Aset Tetap
+                    Aset Tetap (Dikelompokkan per Kategori)
                 </label>
                 <select id="asset_id" name="asset_id"
                         class="w-full h-9 rounded-md border border-mist bg-surface px-3 text-[13px] text-onyx focus:outline-none focus:border-brand-border focus:ring-2 focus:ring-brand-soft">
-                    @forelse ($assets as $option)
-                        <option value="{{ $option->asset_id }}" {{ (string) $asset?->asset_id === (string) $option->asset_id ? 'selected' : '' }}>
-                            [{{ $option->asset_code }}] - {{ $option->asset_name }}
-                        </option>
-                    @empty
+                    @if ($assets->isEmpty())
                         <option value="">Tidak ada aset pada kategori ini</option>
-                    @endforelse
+                    @elseif (! $categoryFilter)
+                        @foreach ($groupedAssets as $groupLabel => $groupItems)
+                            <optgroup label="{{ $groupLabel }}">
+                                @foreach ($groupItems as $option)
+                                    <option value="{{ $option->asset_id }}" {{ (string) $asset?->asset_id === (string) $option->asset_id ? 'selected' : '' }}>
+                                        [{{ $option->asset_code }}] - {{ $option->asset_name }}
+                                    </option>
+                                @endforeach
+                            </optgroup>
+                        @endforeach
+                    @else
+                        @foreach ($assets as $option)
+                            <option value="{{ $option->asset_id }}" {{ (string) $asset?->asset_id === (string) $option->asset_id ? 'selected' : '' }}>
+                                [{{ $option->asset_code }}] - {{ $option->asset_name }}
+                            </option>
+                        @endforeach
+                    @endif
                 </select>
             </div>
 
@@ -174,7 +183,7 @@
                 <p class="mt-1 text-[13px] text-slate">Pilih kategori lain atau reset filter untuk melihat seluruh aset.</p>
             @else
                 <p class="text-sm font-medium text-onyx">Belum ada aset tetap terdaftar.</p>
-                <p class="mt-1 text-[13px] text-slate">Catat perolehan aset terlebih dahulu untuk menampilkan Kartu Aset Tetap.</p>
+                <p class="mt-1 text-[13px] text-slate">Catat perolehan dan konversi aset terlebih dahulu untuk menampilkan Kartu Aset Tetap.</p>
             @endif
         </div>
     @else
@@ -183,44 +192,75 @@
             <div class="px-5 py-3 border-b border-mist bg-paper flex flex-wrap items-center justify-between gap-2">
                 <div>
                     <h2 class="text-[18px] font-semibold tracking-tight text-onyx">{{ $identity['asset_name'] }}</h2>
-                    <p class="text-[12px] font-mono text-brand">{{ $identity['asset_code'] }}</p>
+                    <div class="mt-0.5 flex flex-wrap items-center gap-2 text-[12px]">
+                        <span class="font-mono font-medium text-brand">{{ $identity['asset_code'] }}</span>
+                        @if ($identity['acquisition_code'] !== '—')
+                            <span class="text-slate">&bull;</span>
+                            @if (! empty($identity['acquisition_id']))
+                                <a href="{{ route('acquisitions.show', $identity['acquisition_id']) }}"
+                                   class="font-mono text-iron hover:text-brand underline decoration-mist underline-offset-2">
+                                    {{ $identity['acquisition_code'] }}
+                                </a>
+                            @else
+                                <span class="font-mono text-iron">{{ $identity['acquisition_code'] }}</span>
+                            @endif
+                        @endif
+                    </div>
                 </div>
-                @php
-                    $statusBadge = match ($asset->status) {
-                        'active' => ['bg-emerald-50 text-emerald-700 border-emerald-200', 'Active'],
-                        'fully_depreciated' => ['bg-amber-50 text-amber-700 border-amber-200', 'Fully Depreciated'],
-                        'disposed' => ['bg-rose-50 text-alert-crimson border-rose-200', 'Disposed'],
-                        default => ['bg-fog text-iron border-mist', ucfirst((string) $asset->status)],
-                    };
-                @endphp
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border {{ $statusBadge[0] }}">
-                    <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-                    {{ $statusBadge[1] }}
-                </span>
+
+                <div class="flex flex-wrap items-center gap-2">
+                    @if ($identity['is_depreciable'])
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-medium bg-brand-soft text-brand border border-brand-border">
+                            {{ $identity['frequency_label'] }}
+                        </span>
+                    @endif
+
+                    @php
+                        $statusBadge = match ($asset->status) {
+                            'active' => ['bg-emerald-50 text-emerald-700 border-emerald-200', 'Active'],
+                            'fully_depreciated' => ['bg-amber-50 text-amber-700 border-amber-200', 'Fully Depreciated'],
+                            'disposed' => ['bg-rose-50 text-alert-crimson border-rose-200', 'Disposed'],
+                            default => ['bg-fog text-iron border-mist', ucfirst((string) $asset->status)],
+                        };
+                    @endphp
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border {{ $statusBadge[0] }}">
+                        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
+                        {{ $statusBadge[1] }}
+                    </span>
+                </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-0 p-5">
                 {{-- Kolom Kiri --}}
                 <dl class="divide-y divide-fog">
                     <div class="flex items-start justify-between gap-4 py-2.5">
-                        <dt class="text-[12px] font-medium text-slate">Kode Aset</dt>
-                        <dd class="text-[13px] font-mono font-semibold text-onyx text-right">{{ $identity['asset_code'] }}</dd>
+                        <dt class="text-[12px] font-medium text-slate">Kode Aset &amp; Kode Akuisisi</dt>
+                        <dd class="text-[13px] font-mono text-onyx text-right">
+                            <span class="font-semibold">{{ $identity['asset_code'] }}</span>
+                            <span class="text-slate">/</span>
+                            <span class="text-iron">{{ $identity['acquisition_code'] }}</span>
+                        </dd>
                     </div>
                     <div class="flex items-start justify-between gap-4 py-2.5">
                         <dt class="text-[12px] font-medium text-slate">Nama Aset</dt>
                         <dd class="text-[13px] font-medium text-onyx text-right">{{ $identity['asset_name'] }}</dd>
                     </div>
                     <div class="flex items-start justify-between gap-4 py-2.5">
-                        <dt class="text-[12px] font-medium text-slate">Kategori Aset</dt>
-                        <dd class="text-[13px] text-onyx text-right">{{ $identity['category_name'] }}</dd>
+                        <dt class="text-[12px] font-medium text-slate">Kategori &amp; Lokasi</dt>
+                        <dd class="text-[13px] text-onyx text-right">
+                            {{ $identity['category_name'] }}
+                            @if ($identity['location'] !== '—')
+                                <span class="text-slate">&bull; {{ $identity['location'] }}</span>
+                            @endif
+                        </dd>
                     </div>
                     <div class="flex items-start justify-between gap-4 py-2.5">
-                        <dt class="text-[12px] font-medium text-slate">Lokasi Aset</dt>
-                        <dd class="text-[13px] text-onyx text-right">{{ $identity['location'] }}</dd>
-                    </div>
-                    <div class="flex items-start justify-between gap-4 py-2.5">
-                        <dt class="text-[12px] font-medium text-slate">Tanggal Perolehan</dt>
+                        <dt class="text-[12px] font-medium text-slate">Tanggal Perolehan (Akuisisi)</dt>
                         <dd class="text-[13px] font-mono text-onyx text-right">{{ $identity['acquisition_date'] }}</dd>
+                    </div>
+                    <div class="flex items-start justify-between gap-4 py-2.5">
+                        <dt class="text-[12px] font-medium text-slate">Tanggal Konversi (Mulai Siap Pakai)</dt>
+                        <dd class="text-[13px] font-mono font-semibold text-brand text-right">{{ $identity['conversion_date'] }}</dd>
                     </div>
                 </dl>
 
@@ -231,8 +271,11 @@
                         <dd class="text-[13px] font-medium text-onyx text-right">{{ $identity['method_label'] }}</dd>
                     </div>
                     <div class="flex items-start justify-between gap-4 py-2.5">
-                        <dt class="text-[12px] font-medium text-slate">Masa Manfaat</dt>
-                        <dd class="text-[13px] text-onyx text-right">{{ $identity['useful_life_label'] }}</dd>
+                        <dt class="text-[12px] font-medium text-slate">Masa Manfaat &amp; Frekuensi</dt>
+                        <dd class="text-[13px] text-onyx text-right">
+                            <div>{{ $identity['useful_life_label'] }}</div>
+                            <div class="text-[11px] font-mono text-brand mt-0.5">{{ $identity['frequency_label'] }}</div>
+                        </dd>
                     </div>
                     <div class="flex items-start justify-between gap-4 py-2.5">
                         <dt class="text-[12px] font-medium text-slate">Nilai Perolehan (Rp)</dt>
@@ -252,9 +295,14 @@
 
         {{-- Card 2 — Tabel Riwayat Penyusutan & Nilai Buku (Tabel 2.12) --}}
         <div class="print-card rounded-xl border border-mist bg-surface overflow-hidden">
-            <div class="px-5 py-3 border-b border-mist bg-paper">
-                <h2 class="text-[18px] font-semibold tracking-tight text-onyx">Riwayat Penyusutan &amp; Nilai Buku Aset</h2>
-                <p class="text-[12px] text-slate">Mutasi kronologis aset beserta saldo akumulasi dan nilai buku netto.</p>
+            <div class="px-5 py-3 border-b border-mist bg-paper flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-[18px] font-semibold tracking-tight text-onyx">Riwayat Penyusutan &amp; Nilai Buku Aset</h2>
+                    <p class="text-[12px] text-slate">Mutasi kronologis aset beserta urutan periode penyusutan, saldo akumulasi, dan nilai buku netto.</p>
+                </div>
+                <span class="text-[12px] font-mono text-iron">
+                    {{ $identity['frequency_label'] }}
+                </span>
             </div>
 
             @if ($startDate && $opening)
@@ -296,6 +344,7 @@
                     <thead class="bg-fog border-b border-mist">
                         <tr class="h-[40px]">
                             <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate whitespace-nowrap">Periode</th>
+                            <th class="px-4 text-center text-[11px] font-semibold uppercase tracking-wider text-slate whitespace-nowrap">Urutan Susut</th>
                             <th class="px-4 text-left text-[11px] font-semibold uppercase tracking-wider text-slate">Transaksi / Keterangan</th>
                             <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate whitespace-nowrap">Beban Penyusutan (Rp)</th>
                             <th class="px-4 text-right text-[11px] font-semibold uppercase tracking-wider text-slate whitespace-nowrap">Akumulasi Penyusutan (Rp)</th>
@@ -307,6 +356,15 @@
                         @forelse ($rows as $row)
                             <tr class="h-[44px] hover:bg-paper transition-colors {{ $row['is_disposal'] ? 'bg-rose-50/40' : '' }}">
                                 <td class="px-4 font-mono text-[12px] text-onyx whitespace-nowrap">{{ $row['period'] }}</td>
+                                <td class="px-4 text-center font-mono text-[12px] whitespace-nowrap">
+                                    @if (! empty($row['depreciation_sequence']))
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded bg-brand-soft text-brand border border-brand-border font-semibold">
+                                            Ke-{{ $row['depreciation_sequence'] }}
+                                        </span>
+                                    @else
+                                        <span class="text-slate">&mdash;</span>
+                                    @endif
+                                </td>
                                 <td class="px-4 text-iron">{{ $row['description'] }}</td>
                                 <td class="px-4 text-right font-mono tabular-nums text-onyx whitespace-nowrap">
                                     {{ $row['depreciation_amount'] > 0 ? 'Rp ' . number_format($row['depreciation_amount'], 0, ',', '.') : '-' }}
@@ -323,7 +381,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="6" class="px-5 py-10 text-center text-[13px] text-slate">
+                                <td colspan="7" class="px-5 py-10 text-center text-[13px] text-slate">
                                     {{ ($startDate || $endDate)
                                         ? 'Tidak ada mutasi pada rentang tanggal yang dipilih.'
                                         : 'Belum ada riwayat mutasi untuk aset ini.' }}
@@ -334,7 +392,7 @@
                     @if (count($rows) > 0 || $startDate)
                         <tfoot class="bg-fog border-t border-mist">
                             <tr class="h-[46px]">
-                                <td colspan="3" class="px-4 text-[11px] font-semibold uppercase tracking-wider text-slate">
+                                <td colspan="4" class="px-4 text-[11px] font-semibold uppercase tracking-wider text-slate">
                                     {{ ($startDate || $endDate) ? 'Saldo Akhir s/d Tanggal Filter' : 'Saldo Akhir' }}
                                 </td>
                                 <td class="px-4 text-right font-mono font-semibold tabular-nums text-onyx whitespace-nowrap">

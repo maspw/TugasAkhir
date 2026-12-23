@@ -2,30 +2,27 @@
 
 namespace App\Services;
 
-use App\Models\AcquisitionItem;
 use App\Models\Asset;
 use App\Models\ChartOfAccount;
 use App\Models\Depreciation;
-use App\Models\JournalDetail;
+use App\Models\JournalEntry;
 use App\Models\JournalHeader;
+use App\Models\Tenant;
 use Carbon\Carbon;
-use DomainException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 use RuntimeException;
 
 class DepreciationService
 {
     private const EXPENSE_ACCOUNT_CODE = '5-1100';     // Beban Penyusutan Aset Tetap (Debit)
-
     private const ACCUMULATED_ACCOUNT_CODE = '1-2190'; // Akumulasi Penyusutan Aset Tetap (Kredit)
 
     /**
-     * Batas periode penyusutan paling awal yang boleh diproses (kontrol tutup buku).
-     * - Ada riwayat: 1 bulan setelah periode terakhir yang terposting.
-     * - Belum ada riwayat: bulan perolehan aset paling awal, atau bulan berjalan jika belum ada aset.
+     * Batas periode penyusutan paling awal yang dapat diproses:
+     * - Bila sudah ada riwayat posting penyusutan: 1 bulan setelah periode penyusutan terakhir yang sudah diposting / terkunci.
+     * - Bila belum ada riwayat: bulan conversion_date paling awal pada tabel assets, atau bulan berjalan jika belum ada aset.
      */
     public function minimumPeriod(int $tenantId): string
     {
@@ -39,27 +36,46 @@ class DepreciationService
                 ->format('Y-m');
         }
 
-        $firstAcquisition = Asset::withoutGlobalScopes()
+        $firstConversion = Asset::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
-            ->min('acquisition_date');
+            ->min('conversion_date');
 
-        return $firstAcquisition
-            ? Carbon::parse($firstAcquisition)->format('Y-m')
+        return $firstConversion
+            ? Carbon::parse($firstConversion)->format('Y-m')
             : now()->format('Y-m');
     }
 
     /**
-     * Preview kalkulasi penyusutan Multi-Metode (Straight-Line Prospektif & Saldo Menurun Ganda)
-     * untuk seluruh aset aktif depreciable milik tenant yang belum disusutkan pada periode tertentu.
+     * Hitung batas tanggal conversion_date maksimum agar aset berhak mulai disusutkan pada periode YYYY-MM:
+     * - Bulan conversion_date < YYYY-MM, ATAU
+     * - Bulan conversion_date == YYYY-MM dan hari conversion_date <= depreciation_cutoff_day.
+     */
+    public function cutoffDateForPeriod(int $tenantId, string $period): string
+    {
+        $cutoffDay = (int) (Tenant::whereKey($tenantId)->value('depreciation_cutoff_day') ?? 15);
+        $cutoffDay = max(1, min(31, $cutoffDay));
+
+        $periodStart = Carbon::createFromFormat('Y-m', $period)->startOfMonth();
+        $effectiveDay = min($cutoffDay, $periodStart->daysInMonth);
+
+        return $periodStart->copy()->day($effectiveDay)->toDateString();
+    }
+
+    /**
+     * Preview kalkulasi penyusutan Multi-Metode murni dari tabel assets (unit yang sudah dikonversi)
+     * dan memenuhi syarat conversion_date <= batas cut-off periode tersebut.
      */
     public function previewBatch(int $tenantId, string $period): array
     {
+        $cutoffDate = $this->cutoffDateForPeriod($tenantId, $period);
+
         $assets = Asset::withoutGlobalScopes()
             ->with(['category', 'depreciations' => function ($q) {
                 $q->withoutGlobalScopes()->orderBy('depreciation_id');
             }])
             ->where('tenant_id', $tenantId)
             ->where('status', 'active')
+            ->whereDate('conversion_date', '<=', $cutoffDate)
             ->whereHas('category', function ($q) {
                 $q->withoutGlobalScopes()->where('is_depreciable', true);
             })
@@ -79,35 +95,38 @@ class DepreciationService
         $totalDepreciation = round($items->sum('depreciation_amount'), 2);
 
         return [
-            'period' => $period,
-            'items' => $items,
-            'total_depreciation' => $totalDepreciation,
-            'eligible_count' => $items->count(),
+            'period'               => $period,
+            'cutoff_date'          => $cutoffDate,
+            'items'                => $items,
+            'total_depreciation'   => $totalDepreciation,
+            'eligible_count'       => $items->count(),
             'already_posted_count' => $alreadyPostedCount,
         ];
     }
 
     /**
      * Eksekusi & posting jurnal penyusutan batch untuk satu periode secara atomik.
+     * Murni membaca tabel assets tanpa memblokir item akuisisi yang masih di gudang (belum dikonversi).
      */
     public function postBatch(int $tenantId, string $period): JournalHeader
     {
-        if ($period < $this->minimumPeriod($tenantId)) {
-            throw ValidationException::withMessages([
-                'period' => 'Periode penyusutan tidak boleh mundur dari periode tutup buku terakhir atau sebelum tanggal perolehan aset.',
-            ]);
-        }
-
-        $this->ensureNoUnconvertedFixedAssets($tenantId, $period);
+        $minPeriod = $this->minimumPeriod($tenantId);
+        app(PeriodLockService::class)->ensureDepreciationPeriodAvailable($tenantId, $period, $minPeriod);
 
         return Cache::lock("depreciation:{$tenantId}:{$period}", 15)->block(5, function () use ($tenantId, $period) {
             return DB::transaction(function () use ($tenantId, $period) {
+                $minPeriodInside = $this->minimumPeriod($tenantId);
+                app(PeriodLockService::class)->ensureDepreciationPeriodAvailable($tenantId, $period, $minPeriodInside);
+
+                $cutoffDate = $this->cutoffDateForPeriod($tenantId, $period);
+
                 $assets = Asset::withoutGlobalScopes()
                     ->with(['category', 'depreciations' => function ($q) {
                         $q->withoutGlobalScopes()->orderBy('depreciation_id');
                     }])
                     ->where('tenant_id', $tenantId)
                     ->where('status', 'active')
+                    ->whereDate('conversion_date', '<=', $cutoffDate)
                     ->whereHas('category', function ($q) {
                         $q->withoutGlobalScopes()->where('is_depreciable', true);
                     })
@@ -120,7 +139,7 @@ class DepreciationService
                     ->get();
 
                 if ($assets->isEmpty()) {
-                    throw new RuntimeException("Tidak ada aset aktif yang perlu disusutkan untuk periode {$period}.");
+                    throw new RuntimeException("Tidak ada aset aktif yang memenuhi syarat konversi untuk disusutkan pada periode {$period}.");
                 }
 
                 $items = $this->calculateItems($assets);
@@ -144,34 +163,41 @@ class DepreciationService
                     throw new RuntimeException('Akun COA Penyusutan (5-1100 / 1-2190) belum tersedia untuk tenant ini.');
                 }
 
+                $tenant = Tenant::find($tenantId);
+                $periodStart = Carbon::createFromFormat('Y-m', $period)->startOfMonth();
+                $runDay = max(1, min((int) ($tenant?->depreciation_run_day ?? 28), $periodStart->daysInMonth));
+                $transactionDate = $periodStart->copy()->day($runDay)->toDateString();
+
                 // 1. Generate 1 nomor referensi jurnal batch (JRN-DEP-YYYYMM-XXXX)
                 $noRef = $this->generateJournalRef($period);
-                $transactionDate = Carbon::createFromFormat('Y-m', $period)->endOfMonth()->toDateString();
 
                 $journalHeader = JournalHeader::withoutGlobalScopes()->create([
-                    'tenant_id' => $tenantId,
-                    'no_ref' => $noRef,
-                    'transaction_date' => $transactionDate,
-                    'description' => sprintf(
+                    'tenant_id'           => $tenantId,
+                    'no_ref'              => $noRef,
+                    'transaction_date'    => $transactionDate,
+                    'description'         => sprintf(
                         'Penyusutan aset tetap periode %s (%d aset)',
                         $period,
                         $items->count()
                     ),
+                    'source_type'         => 'depreciation',
+                    'source_code'         => $period,
+                    'depreciation_period' => $period,
                 ]);
 
-                // 2. Insert journal_details seimbang (5-1100 Debit, 1-2190 Kredit)
+                // 2. Insert journal_entries seimbang (5-1100 Debit, 1-2190 Kredit)
                 $entries = [
                     [
                         'journal_id' => $journalHeader->journal_id,
                         'account_id' => $expenseAccount->account_id,
-                        'debit' => $totalDepreciation,
-                        'kredit' => 0.00,
+                        'debit'      => $totalDepreciation,
+                        'kredit'     => 0.00,
                     ],
                     [
                         'journal_id' => $journalHeader->journal_id,
                         'account_id' => $accumulatedAccount->account_id,
-                        'debit' => 0.00,
-                        'kredit' => $totalDepreciation,
+                        'debit'      => 0.00,
+                        'kredit'     => $totalDepreciation,
                     ],
                 ];
 
@@ -183,7 +209,7 @@ class DepreciationService
                 }
 
                 foreach ($entries as $entry) {
-                    JournalDetail::create($entry);
+                    JournalEntry::create($entry);
                 }
 
                 // 3. Simpan riwayat penyusutan & perbarui book_value / status aset
@@ -192,18 +218,18 @@ class DepreciationService
                     $asset = $item['asset'];
 
                     Depreciation::withoutGlobalScopes()->create([
-                        'tenant_id' => $tenantId,
-                        'asset_id' => $asset->asset_id,
-                        'journal_id' => $journalHeader->journal_id,
-                        'period' => $period,
-                        'depreciation_amount' => $item['depreciation_amount'],
+                        'tenant_id'                => $tenantId,
+                        'asset_id'                 => $asset->asset_id,
+                        'journal_id'               => $journalHeader->journal_id,
+                        'period'                   => $period,
+                        'depreciation_amount'      => $item['depreciation_amount'],
                         'accumulated_depreciation' => $item['accumulated_depreciation'],
                     ]);
 
                     $asset->update([
-                        'book_value' => $item['new_book_value'],
+                        'book_value'               => $item['new_book_value'],
                         'accumulated_depreciation' => $item['accumulated_depreciation'],
-                        'status' => $item['will_fully_depreciate'] ? 'fully_depreciated' : 'active',
+                        'status'                   => $item['will_fully_depreciate'] ? 'fully_depreciated' : 'active',
                     ]);
                 }
 
@@ -213,51 +239,12 @@ class DepreciationService
     }
 
     /**
-     * Pre-Close Unconverted Fixed Assets Gate:
-     * Blokir tutup buku jika masih ada item fixed_asset pada faktur s.d. akhir periode yang belum dikonversi penuh.
-     *
-     * @throws DomainException
-     */
-    private function ensureNoUnconvertedFixedAssets(int $tenantId, string $period): void
-    {
-        $periodEnd = Carbon::createFromFormat('Y-m', $period)->endOfMonth()->toDateString();
-
-        $unconverted = AcquisitionItem::query()
-            ->join('acquisitions', 'acquisition_items.acquisition_id', '=', 'acquisitions.acquisition_id')
-            ->where('acquisitions.tenant_id', $tenantId)
-            ->where('acquisition_items.item_type', 'fixed_asset')
-            ->whereDate('acquisitions.acquisition_date', '<=', $periodEnd)
-            ->whereColumn('acquisition_items.converted_qty', '<', 'acquisition_items.quantity')
-            ->get([
-                'acquisitions.invoice_no',
-                'acquisition_items.item_name',
-                'acquisition_items.quantity',
-                'acquisition_items.converted_qty',
-            ]);
-
-        if ($unconverted->isNotEmpty()) {
-            $details = $unconverted->map(fn ($row) => sprintf(
-                '%s (%s: %d/%d unit)',
-                $row->invoice_no ?: 'Tanpa Faktur',
-                $row->item_name,
-                $row->converted_qty,
-                $row->quantity
-            ))->implode('; ');
-
-            throw new DomainException(
-                "Tutup buku periode {$period} diblokir: masih ada aset tetap yang belum dikonversi penuh ke register aset: {$details}."
-            );
-        }
-    }
-
-    /**
      * Hitung rincian penyusutan Multi-Metode (Garis Lurus Prospektif & Saldo Menurun Ganda)
      * dengan Floor Guard Nilai Residu.
      */
     private function calculateItems(Collection $assets): Collection
     {
         return $assets->map(function (Asset $asset) {
-            // Umur ekonomi per unit (hasil penetapan konversi) mengalahkan default kategori.
             $lifeMonths = $asset->useful_life_months
                 ? max(1, (int) $asset->useful_life_months)
                 : max(1, (int) ($asset->category?->useful_life_years ?? 1) * 12);
@@ -277,14 +264,11 @@ class DepreciationService
                 $rate = 2 / $usefulLifeYears;
                 $decliningRatePercent = round($rate * 100, 2);
 
-                // Basis pengali wajib menggunakan Nilai Buku (book_value) saat ini
                 $monthly = ($bookValue * $rate) / 12;
             } else {
-                // Garis Lurus Prospektif
                 $monthly = ($bookValue - $residualValue) / $remainingMonths;
             }
 
-            // Batas Bawah Nilai Residu (Floor Guard)
             $maxDepreciable = max(0, $bookValue - $residualValue);
             $depreciationAmount = round(min($monthly, $maxDepreciable), 2);
             $newBookValue = round($bookValue - $depreciationAmount, 2);
@@ -298,23 +282,20 @@ class DepreciationService
             $accumulatedDepreciation = round($previousAccumulatedDep + $depreciationAmount, 2);
 
             return [
-                'asset' => $asset,
-                'depreciation_method' => $method,
-                'declining_rate_percent' => $decliningRatePercent,
-                'acquisition_cost' => $acquisitionCost,
-                'previous_book_value' => $bookValue,
-                'residual_value' => $residualValue,
-                'depreciation_amount' => $depreciationAmount,
-                'new_book_value' => $newBookValue,
+                'asset'                    => $asset,
+                'depreciation_method'      => $method,
+                'declining_rate_percent'   => $decliningRatePercent,
+                'acquisition_cost'         => $acquisitionCost,
+                'previous_book_value'      => $bookValue,
+                'residual_value'           => $residualValue,
+                'depreciation_amount'      => $depreciationAmount,
+                'new_book_value'           => $newBookValue,
                 'accumulated_depreciation' => $accumulatedDepreciation,
-                'will_fully_depreciate' => $willFullyDepreciate,
+                'will_fully_depreciate'    => $willFullyDepreciate,
             ];
         });
     }
 
-    /**
-     * Generate nomor referensi jurnal unik format JRN-DEP-YYYYMM-XXXX.
-     */
     private function generateJournalRef(string $period): string
     {
         $ym = str_replace('-', '', $period);
@@ -325,10 +306,8 @@ class DepreciationService
             ->orderByDesc('no_ref')
             ->value('no_ref');
 
-        $nextNumber = $lastRef
-            ? ((int) substr($lastRef, -4)) + 1
-            : 1;
+        $nextNumber = $lastRef ? ((int) substr($lastRef, -4)) + 1 : 1;
 
-        return $prefix.str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
+        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

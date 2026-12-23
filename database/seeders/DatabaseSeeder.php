@@ -84,6 +84,7 @@ class DatabaseSeeder extends Seeder
             ['account_code' => '1-1200', 'account_name' => 'Piutang Pelepasan Aset', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-1400', 'account_name' => 'Perlengkapan & Bahan Habis Pakai', 'account_type' => 'Aset Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2100', 'account_name' => 'Aset Tetap – Peralatan dan Mesin', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
+            ['account_code' => '1-2105', 'account_name' => 'Aset Tetap Belum Dikonversi', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2110', 'account_name' => 'Aset Tetap – Kendaraan Operasional', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2120', 'account_name' => 'Aset Tetap – Bangunan', 'account_type' => 'Aset Tidak Lancar', 'normal_balance' => 'debit'],
             ['account_code' => '1-2190', 'account_name' => 'Akumulasi Penyusutan Aset Tetap', 'account_type' => 'Kontra-Aset', 'normal_balance' => 'kredit'],

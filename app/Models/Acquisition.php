@@ -28,6 +28,7 @@ class Acquisition extends Model
     protected $fillable = [
         'tenant_id',
         'journal_id',
+        'acquisition_code',
         'source_type',
         'invoice_no',
         'vendor_name',
@@ -43,6 +44,33 @@ class Acquisition extends Model
         'acquisition_date' => 'date',
         'total_amount'     => 'decimal:2',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Acquisition $acquisition) {
+            if (empty($acquisition->acquisition_code)) {
+                $ym = $acquisition->acquisition_date
+                    ? \Illuminate\Support\Carbon::parse($acquisition->acquisition_date)->format('Ym')
+                    : now()->format('Ym');
+                $prefix = "ACQ-{$ym}-";
+                $seq = static::withoutGlobalScopes()
+                    ->where('tenant_id', $acquisition->tenant_id)
+                    ->where('acquisition_code', 'like', "{$prefix}%")
+                    ->count() + 1;
+
+                do {
+                    $code = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+                    $exists = static::withoutGlobalScopes()
+                        ->where('tenant_id', $acquisition->tenant_id)
+                        ->where('acquisition_code', $code)
+                        ->exists();
+                    $seq++;
+                } while ($exists);
+
+                $acquisition->acquisition_code = $code;
+            }
+        });
+    }
 
     // ─── Relasi ───────────────────────────────────────────────
 
@@ -71,6 +99,11 @@ class Acquisition extends Model
     public function journal(): BelongsTo
     {
         return $this->belongsTo(JournalHeader::class, 'journal_id', 'journal_id');
+    }
+
+    public function journals(): HasMany
+    {
+        return $this->hasMany(JournalHeader::class, 'acquisition_id', 'acquisition_id');
     }
 
     public function payments(): HasMany

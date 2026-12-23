@@ -26,7 +26,8 @@ class AccountingReportController extends Controller
             ->when($endDate, fn ($q) => $q->whereDate('transaction_date', '<=', $endDate))
             ->when($type !== 'all' && $type !== '', function ($q) use ($type) {
                 match ($type) {
-                    'ACQ' => $q->where(fn ($sub) => $sub->where('no_ref', 'like', 'ACQ-%')->orWhere('no_ref', 'like', 'JRN-ACQ-%')),
+                    'ACQ' => $q->where(fn ($sub) => $sub->where('source_type', 'acquisition')->orWhere('no_ref', 'like', 'ACQ-%')->orWhere('no_ref', 'like', 'JRN-ACQ-%')),
+                    'CNV' => $q->where(fn ($sub) => $sub->where('source_type', 'conversion')->orWhere('no_ref', 'like', 'CNV-%')),
                     'PAY' => $q->where('no_ref', 'like', 'PAY-%'),
                     'CAPEX' => $q->where(fn ($sub) => $sub->where('no_ref', 'like', 'CAP-%')->orWhere('no_ref', 'like', 'CAPEX-%')),
                     'OPEX' => $q->where(fn ($sub) => $sub->where('no_ref', 'like', 'MNT-%')->orWhere('no_ref', 'like', 'OPEX-%')),
@@ -110,11 +111,11 @@ class AccountingReportController extends Controller
 
             if ($startDate) {
                 $openingAgg = JournalDetail::query()
-                    ->join('journal_headers', 'journal_details.journal_id', '=', 'journal_headers.journal_id')
+                    ->join('journal_headers', 'journal_entries.journal_id', '=', 'journal_headers.journal_id')
                     ->where('journal_headers.tenant_id', $tenantId)
-                    ->where('journal_details.account_id', $selectedAccount->account_id)
+                    ->where('journal_entries.account_id', $selectedAccount->account_id)
                     ->whereDate('journal_headers.transaction_date', '<', $startDate)
-                    ->selectRaw('COALESCE(SUM(journal_details.debit), 0) as sum_debit, COALESCE(SUM(journal_details.kredit), 0) as sum_kredit')
+                    ->selectRaw('COALESCE(SUM(journal_entries.debit), 0) as sum_debit, COALESCE(SUM(journal_entries.kredit), 0) as sum_kredit')
                     ->first();
 
                 $sumDebit = (float) ($openingAgg->sum_debit ?? 0);
@@ -125,21 +126,21 @@ class AccountingReportController extends Controller
             }
 
             $rows = JournalDetail::query()
-                ->join('journal_headers', 'journal_details.journal_id', '=', 'journal_headers.journal_id')
+                ->join('journal_headers', 'journal_entries.journal_id', '=', 'journal_headers.journal_id')
                 ->where('journal_headers.tenant_id', $tenantId)
-                ->where('journal_details.account_id', $selectedAccount->account_id)
+                ->where('journal_entries.account_id', $selectedAccount->account_id)
                 ->when($startDate, fn ($q) => $q->whereDate('journal_headers.transaction_date', '>=', $startDate))
                 ->when($endDate, fn ($q) => $q->whereDate('journal_headers.transaction_date', '<=', $endDate))
                 ->orderBy('journal_headers.transaction_date')
                 ->orderBy('journal_headers.journal_id')
-                ->orderBy('journal_details.journal_detail_id')
+                ->orderBy('journal_entries.journal_detail_id')
                 ->get([
                     'journal_headers.journal_id',
                     'journal_headers.no_ref',
                     'journal_headers.transaction_date',
                     'journal_headers.description',
-                    'journal_details.debit',
-                    'journal_details.kredit',
+                    'journal_entries.debit',
+                    'journal_entries.kredit',
                 ]);
 
             $running = $beginningBalance;

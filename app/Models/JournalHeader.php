@@ -18,6 +18,10 @@ class JournalHeader extends Model
         'no_ref',
         'transaction_date',
         'description',
+        'source_type',
+        'source_code',
+        'acquisition_id',
+        'depreciation_period',
     ];
 
     protected $casts = [
@@ -31,9 +35,19 @@ class JournalHeader extends Model
         return $this->belongsTo(Tenant::class, 'tenant_id', 'tenant_id');
     }
 
+    public function entries(): HasMany
+    {
+        return $this->hasMany(JournalEntry::class, 'journal_id', 'journal_id');
+    }
+
     public function details(): HasMany
     {
         return $this->hasMany(JournalDetail::class, 'journal_id', 'journal_id');
+    }
+
+    public function sourceAcquisition(): BelongsTo
+    {
+        return $this->belongsTo(Acquisition::class, 'acquisition_id', 'acquisition_id');
     }
 
     public function acquisition(): HasMany

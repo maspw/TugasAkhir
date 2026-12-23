@@ -122,12 +122,12 @@ class ImpairmentReversalTest extends TestCase
         $this->assertEquals(7000000.00, (float) $rev->reversal_amount);
         $this->assertStringStartsWith('REV-IMP-202611-', $rev->journal->no_ref);
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $rev->journal_id,
             'debit'      => '7000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $rev->journal_id,
             'debit'      => '0.00',
             'kredit'     => '7000000.00',

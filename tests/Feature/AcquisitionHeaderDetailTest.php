@@ -47,6 +47,7 @@ class AcquisitionHeaderDetailTest extends TestCase
         foreach ([
             ['1-1100', 'Kas / Bank', 'Aset Lancar', 'debit'],
             ['1-1400', 'Perlengkapan & Bahan Habis Pakai', 'Aset Lancar', 'debit'],
+            ['1-2105', 'Aset Tetap Belum Dikonversi', 'Aset Tidak Lancar', 'debit'],
             ['1-2100', 'Aset Tetap – Peralatan dan Mesin', 'Aset Tidak Lancar', 'debit'],
             ['1-2110', 'Aset Tetap – Kendaraan Operasional', 'Aset Tidak Lancar', 'debit'],
             ['2-1100', 'Utang Usaha', 'Liabilitas Jangka Pendek', 'kredit'],
@@ -127,8 +128,8 @@ class AcquisitionHeaderDetailTest extends TestCase
             $d->account->account_code => round((float) $d->debit, 2) + round((float) $d->kredit, 2),
         ]);
 
-        $this->assertSame(2000000.00, $byCode['1-2100']); // Mesin 2 x 1.000.000
-        $this->assertSame(5000000.00, $byCode['1-2110']); // Truk 1 x 5.000.000
+        // Tahap 1 (Saat Akuisisi): seluruh item fixed_asset didebit ke akun perantara 1-2105 (2jt + 5jt = 7jt)
+        $this->assertSame(7000000.00, $byCode['1-2105']);
         $this->assertSame(250000.00, $byCode['1-1400']);  // Consumable 10 x 25.000
         $this->assertSame(7250000.00, $byCode['1-1100']); // Kas
 
@@ -142,8 +143,9 @@ class AcquisitionHeaderDetailTest extends TestCase
 
         foreach ($acquisition->items as $item) {
             $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
-                'quantity'  => $item->quantity,
-                'condition' => 'new',
+                'quantity'        => $item->quantity,
+                'condition'       => 'new',
+                'conversion_date' => '2026-05-10',
             ])->assertSessionHasNoErrors();
         }
 
@@ -203,7 +205,7 @@ class AcquisitionHeaderDetailTest extends TestCase
             ->where('account_code', '2-1100')
             ->firstOrFail();
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $acquisition->journal_id,
             'account_id' => $utang->account_id,
             'debit'      => '0.00',
@@ -263,7 +265,7 @@ class AcquisitionHeaderDetailTest extends TestCase
             ->where('account_code', '4-1200')
             ->firstOrFail();
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $grant->journal_id,
             'account_id' => $pendapatanHibah->account_id,
             'kredit'     => '50000000.00',
@@ -298,7 +300,7 @@ class AcquisitionHeaderDetailTest extends TestCase
         $details = JournalDetail::where('journal_id', $acquisition->journal_id)->get();
         $this->assertSame(2500000.00, round((float) $details->sum('debit'), 2));
         $this->assertSame(2500000.00, round((float) $details->sum('kredit'), 2));
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $acquisition->journal_id,
             'account_id' => $sumbangan->account_id,
             'kredit'     => '2500000.00',

@@ -234,7 +234,7 @@
                     <p class="font-mono text-xs font-semibold text-brand">02 · Penyusutan &amp; CapEx/OpEx</p>
                     <h3 class="text-[15px] font-semibold text-onyx">Depresiasi Multi-Metode</h3>
                     <p class="text-[13px] leading-relaxed text-iron">
-                        Jalankan tutup buku bulanan metode Garis Lurus maupun Saldo Menurun Ganda lengkap dengan kapitalisasi CapEx dan beban pemeliharaan OpEx.
+                        Jalankan penyusutan bulanan metode Garis Lurus maupun Saldo Menurun Ganda lengkap dengan kapitalisasi CapEx dan beban pemeliharaan OpEx.
                     </p>
                 </div>
 
@@ -374,7 +374,7 @@
                     </div>
                     <h3 class="text-[15px] font-semibold text-onyx">Pemisahan Peran RBAC</h3>
                     <p class="text-[13px] leading-relaxed text-iron">
-                        Hak akses dipisahkan secara tegas antara Admin, Staff Aset, Teknisi, dan Pimpinan lengkap dengan kunci periode tutup buku bulanan.
+                        Hak akses dipisahkan secara tegas antara Admin, Staff Aset, Teknisi, dan Pimpinan lengkap dengan kunci periode penyusutan bulanan.
                     </p>
                 </div>
 

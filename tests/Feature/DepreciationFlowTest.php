@@ -20,7 +20,7 @@ class DepreciationFlowTest extends TestCase
         $user = User::withoutGlobalScopes()->where('email', 'akuntan@nusantara.test')->firstOrFail();
         $this->actingAs($user);
 
-        // Ikuti batas tutup buku tenant agar test tidak bergantung pada riwayat penyusutan yang sudah terposting.
+        // Ikuti batas periode minimum penyusutan tenant agar test tidak bergantung pada riwayat yang sudah diposting.
         $period = app(DepreciationService::class)->minimumPeriod($user->tenant_id);
         $nextPeriod = \Carbon\Carbon::createFromFormat('Y-m', $period)->addMonthNoOverflow()->format('Y-m');
         $acqDate = \Carbon\Carbon::createFromFormat('Y-m', $period)->startOfMonth()->toDateString();
@@ -44,7 +44,7 @@ class DepreciationFlowTest extends TestCase
             ]],
         ])->assertRedirect();
 
-        $this->convertItem($user->tenant_id, 'Tanah Gudang Cikarang', 1);
+        $this->convertItem($user->tenant_id, 'Tanah Gudang Cikarang', 1, $acqDate);
 
         // 2. Peralatan IT (declining_balance, 4 thn -> rate 50% -> 48jt * 50% / 12 = 2.000.000/bln)
         $itCategory = AssetCategory::withoutGlobalScopes()
@@ -66,7 +66,7 @@ class DepreciationFlowTest extends TestCase
             ]],
         ])->assertRedirect();
 
-        $this->convertItem($user->tenant_id, 'Server Rack Dell PowerEdge', 1);
+        $this->convertItem($user->tenant_id, 'Server Rack Dell PowerEdge', 1, $acqDate);
 
         // 3. Peralatan dan Mesin (straight_line, 5 thn = 60 bln -> 60jt / 60 = 1.000.000/bln)
         $msnCategory = AssetCategory::withoutGlobalScopes()
@@ -88,7 +88,7 @@ class DepreciationFlowTest extends TestCase
             ]],
         ])->assertRedirect();
 
-        $this->convertItem($user->tenant_id, 'Mesin Conveyor Sortir', 1);
+        $this->convertItem($user->tenant_id, 'Mesin Conveyor Sortir', 1, $acqDate);
 
         $itAsset = Asset::withoutGlobalScopes()
             ->where('tenant_id', $user->tenant_id)
@@ -127,13 +127,13 @@ class DepreciationFlowTest extends TestCase
             ->where('account_code', '1-2190')
             ->firstOrFail();
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'account_id' => $expenseAcc->account_id,
             'debit'      => $expectedBatchTotal,
             'kredit'     => '0.00',
         ]);
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'account_id' => $accumAcc->account_id,
             'debit'      => '0.00',
             'kredit'     => $expectedBatchTotal,
@@ -153,7 +153,7 @@ class DepreciationFlowTest extends TestCase
             ->assertSee($nextPeriod)
             ->assertSessionHas('warning');
 
-        // Backend menolak periode yang mundur dari batas tutup buku
+        // Backend menolak periode penyusutan yang sudah diposting atau mundur ke belakang
         $this->post('/depreciations', ['period' => $period])
             ->assertSessionHasErrors('period');
     }
@@ -198,7 +198,7 @@ class DepreciationFlowTest extends TestCase
         ]);
     }
 
-    private function convertItem(int $tenantId, string $itemName, int $quantity): void
+    private function convertItem(int $tenantId, string $itemName, int $quantity, string $conversionDate): void
     {
         $item = AcquisitionItem::withoutGlobalScopes()
             ->where('item_name', $itemName)
@@ -207,8 +207,9 @@ class DepreciationFlowTest extends TestCase
             ->firstOrFail();
 
         $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
-            'quantity'  => $quantity,
-            'condition' => 'new',
+            'quantity'        => $quantity,
+            'condition'       => 'new',
+            'conversion_date' => $conversionDate,
         ])->assertSessionHasNoErrors();
     }
 }

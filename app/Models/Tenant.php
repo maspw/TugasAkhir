@@ -13,10 +13,14 @@ class Tenant extends Model
         'company_name',
         'subdomain',
         'status',
+        'depreciation_run_day',
+        'depreciation_cutoff_day',
     ];
 
     protected $casts = [
-        'status' => 'string',
+        'status'                  => 'string',
+        'depreciation_run_day'    => 'integer',
+        'depreciation_cutoff_day' => 'integer',
     ];
 
     public function users(): HasMany

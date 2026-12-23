@@ -10,6 +10,8 @@
         $isDepreciable = (bool) $category?->is_depreciable;
         $defaultMethod = old('depreciation_method', $category?->depreciation_method ?? 'straight_line');
         $defaultCondition = old('condition', 'new');
+        $acqDateStr = $acquisitionItem->acquisition?->acquisition_date?->toDateString() ?? now()->toDateString();
+        $defaultConversionDate = old('conversion_date', max(now()->toDateString(), $acqDateStr));
     @endphp
 
     <div class="max-w-3xl space-y-6">
@@ -23,8 +25,11 @@
                     Konversi {{ $acquisitionItem->item_name }}
                 </h1>
                 <p class="mt-1 text-[13px] text-slate">
-                    Dokumen {{ $acquisitionItem->acquisition?->invoice_no ?? '—' }} &middot;
-                    {{ $acquisitionItem->acquisition?->acquisition_date?->format('d/m/Y') }}
+                    Kode Akuisisi <span class="font-mono font-medium text-onyx">{{ $acquisitionItem->acquisition?->acquisition_code ?? '—' }}</span>
+                    @if($acquisitionItem->acquisition?->invoice_no)
+                        (Faktur: <span class="font-mono">{{ $acquisitionItem->acquisition->invoice_no }}</span>)
+                    @endif
+                    &middot; {{ $acquisitionItem->acquisition?->acquisition_date?->format('d/m/Y') }}
                 </p>
             </div>
 
@@ -71,17 +76,35 @@
                 </div>
             @endif
 
-            <div>
-                <label for="quantity" class="block text-xs font-medium text-iron mb-1.5">
-                    Jumlah Unit Dikonversi <span class="text-alert-crimson">*</span>
-                </label>
-                <input id="quantity" name="quantity" type="number" min="1" max="{{ $remaining }}" step="1" required
-                       value="{{ old('quantity', $remaining) }}"
-                       class="w-full sm:w-56 rounded-md border border-mist bg-surface px-3 py-2 text-sm font-mono tabular-nums text-onyx focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
-                <p class="mt-1 text-[11px] text-slate">Maksimal {{ $remaining }} unit sesuai sisa dokumen perolehan.</p>
-                @error('quantity')
-                    <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
-                @enderror
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label for="quantity" class="block text-xs font-medium text-iron mb-1.5">
+                        Jumlah Unit Dikonversi <span class="text-alert-crimson">*</span>
+                    </label>
+                    <input id="quantity" name="quantity" type="number" min="1" max="{{ $remaining }}" step="1" required
+                           value="{{ old('quantity', $remaining) }}"
+                           class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm font-mono tabular-nums text-onyx focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
+                    <p class="mt-1 text-[11px] text-slate">Maksimal {{ $remaining }} unit sesuai sisa dokumen perolehan.</p>
+                    @error('quantity')
+                        <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                @if($acquisitionItem->isFixedAsset())
+                    <div>
+                        <label for="conversion_date" class="block text-xs font-medium text-iron mb-1.5">
+                            Tanggal Konversi Aset <span class="text-alert-crimson">*</span>
+                        </label>
+                        <input id="conversion_date" name="conversion_date" type="date"
+                               min="{{ $acqDateStr }}"
+                               value="{{ $defaultConversionDate }}" required
+                               class="w-full rounded-md border border-mist bg-surface px-3 py-2 text-sm font-mono tabular-nums text-onyx focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand-border/40">
+                        <p class="mt-1 text-[11px] text-slate">Menentukan tanggal jurnal <span class="font-mono">CNV</span> &amp; awal penyusutan.</p>
+                        @error('conversion_date')
+                            <p class="mt-1 text-xs text-alert-crimson">{{ $message }}</p>
+                        @enderror
+                    </div>
+                @endif
             </div>
 
             <div>
@@ -157,7 +180,11 @@
             @endif
 
             <div class="rounded-lg border border-brand-border bg-brand-soft/40 px-4 py-3 text-xs text-brand">
-                Konversi tidak membentuk jurnal baru. Jurnal perolehan sudah diposting saat dokumen disubmit.
+                @if($acquisitionItem->isFixedAsset())
+                    Konversi aset tetap memposting jurnal reklasifikasi Tahap 2 (<span class="font-mono">CNV-YYYYMM-XXXX</span>): Debit <span class="font-mono">{{ $category?->asset_account_code ?? '1-2100' }}</span> dan Kredit <span class="font-mono">1-2105</span> (Aset Tetap Belum Dikonversi) sebesar nilai unit yang dikonversi.
+                @else
+                    Konversi consumable mencatat unit ke persediaan tanpa jurnal tambahan.
+                @endif
             </div>
 
             <div class="pt-4 border-t border-mist flex items-center justify-end gap-3">

@@ -105,19 +105,19 @@ class UatEndToEndLifecycleTest extends TestCase
         $this->assertEquals(31000000.00, (float) $fakturA->total_amount);
         $this->assertSame('paid', $fakturA->payment_status);
         $this->assertStringStartsWith('ACQ-202610-', $fakturA->journal->no_ref);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $fakturA->journal_id,
-            'account_id' => $coa('1-2100')->account_id,
+            'account_id' => $coa('1-2105')->account_id,
             'debit'      => '30000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $fakturA->journal_id,
             'account_id' => $coa('1-1400')->account_id,
             'debit'      => '1000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $fakturA->journal_id,
             'account_id' => $coa('1-1100')->account_id,
             'debit'      => '0.00',
@@ -149,13 +149,13 @@ class UatEndToEndLifecycleTest extends TestCase
         $this->assertEquals(60000000.00, (float) $fakturB->total_amount);
         $this->assertSame('unpaid', $fakturB->payment_status);
         $this->assertStringStartsWith('ACQ-202610-', $fakturB->journal->no_ref);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $fakturB->journal_id,
-            'account_id' => $coa('1-2100')->account_id,
+            'account_id' => $coa('1-2105')->account_id,
             'debit'      => '60000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $fakturB->journal_id,
             'account_id' => $coa('2-1100')->account_id,
             'debit'      => '0.00',
@@ -178,13 +178,13 @@ class UatEndToEndLifecycleTest extends TestCase
             ->where('acquisition_id', $fakturB->acquisition_id)
             ->firstOrFail();
         $this->assertStringStartsWith('PAY-202610-', $payment->journal->no_ref);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $payment->journal_id,
             'account_id' => $coa('2-1100')->account_id,
             'debit'      => '60000000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $payment->journal_id,
             'account_id' => $coa('1-1100')->account_id,
             'debit'      => '0.00',
@@ -201,6 +201,7 @@ class UatEndToEndLifecycleTest extends TestCase
         // Konversi 2 unit Server Rack Dell: Garis Lurus, 60 bulan, residu 0 (@Rp 250.000/bulan)
         $this->post("/acquisitions/{$itemServer->acquisition_item_id}/convert", [
             'quantity'            => 2,
+            'conversion_date'     => '2026-10-01',
             'condition'           => 'used',
             'depreciation_method' => 'straight_line',
             'useful_life_months'  => 60,
@@ -216,6 +217,7 @@ class UatEndToEndLifecycleTest extends TestCase
         // Konversi 1 unit Mesin Roasting Kopi Pro: Garis Lurus, 60 bulan (default MSN 5 thn), residu 0 (@Rp 1.000.000/bulan)
         $this->post("/acquisitions/{$itemRoasting->acquisition_item_id}/convert", [
             'quantity'            => 1,
+            'conversion_date'     => '2026-10-05',
             'condition'           => 'new',
             'depreciation_method' => 'straight_line',
         ])->assertSessionHasNoErrors()->assertRedirect();
@@ -257,13 +259,13 @@ class UatEndToEndLifecycleTest extends TestCase
         $opexRecord = PostAcquisitionCost::withoutGlobalScopes()
             ->where('asset_id', $roasting->asset_id)
             ->firstOrFail();
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $opexRecord->journal_id,
             'account_id' => $coa('5-1200')->account_id,
             'debit'      => '2400000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $opexRecord->journal_id,
             'account_id' => $coa('1-1100')->account_id,
             'debit'      => '0.00',
@@ -271,7 +273,7 @@ class UatEndToEndLifecycleTest extends TestCase
         ]);
 
         // ═══════════════════════════════════════════════════════════════
-        // LANGKAH 5: Tutup Buku Penyusutan Bulan ke-1 (2026-10)
+        // LANGKAH 5: Posting Penyusutan Bulan ke-1 (2026-10)
         // ═══════════════════════════════════════════════════════════════
         $this->post('/depreciations', [
             'period' => '2026-10',
@@ -305,13 +307,13 @@ class UatEndToEndLifecycleTest extends TestCase
         $this->assertEquals(47200000.00, (float) $impairment->recoverable_amount);
         $this->assertEquals(11800000.00, (float) $impairment->impairment_loss);
         $this->assertStringStartsWith('IMP-202611-', $impairment->journal->no_ref);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $impairment->journal_id,
             'account_id' => $coa('5-1200')->account_id,
             'debit'      => '11800000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $impairment->journal_id,
             'account_id' => $coa('1-2195')->account_id,
             'debit'      => '0.00',
@@ -355,13 +357,13 @@ class UatEndToEndLifecycleTest extends TestCase
         $this->assertEquals(58000000.00, (float) $reversal->hypothetical_carrying_amount);
         $this->assertEquals(11600000.00, (float) $reversal->reversal_amount);
         $this->assertStringStartsWith('REV-IMP-202612-', $reversal->journal->no_ref);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $reversal->journal_id,
             'account_id' => $coa('1-2195')->account_id,
             'debit'      => '11600000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $reversal->journal_id,
             'account_id' => $coa('4-1200')->account_id,
             'debit'      => '0.00',
@@ -395,25 +397,25 @@ class UatEndToEndLifecycleTest extends TestCase
             ->firstOrFail();
         $this->assertEquals(700000.00, (float) $disposal->gain_loss_amount);
         $this->assertStringStartsWith('DISP-202612-', $disposal->journal->no_ref);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $disposal->journal_id,
             'account_id' => $coa('1-1100')->account_id,
             'debit'      => '15200000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $disposal->journal_id,
             'account_id' => $coa('1-2190')->account_id,
             'debit'      => '500000.00',
             'kredit'     => '0.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $disposal->journal_id,
             'account_id' => $coa('1-2100')->account_id,
             'debit'      => '0.00',
             'kredit'     => '15000000.00',
         ]);
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $disposal->journal_id,
             'account_id' => $coa('4-1100')->account_id,
             'debit'      => '0.00',

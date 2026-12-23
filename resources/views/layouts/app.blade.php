@@ -279,6 +279,28 @@
 
                     <div>
                         <p class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate">
+                            Laporan Manajemen
+                        </p>
+                        <ul class="space-y-0.5">
+                            <li>
+                                <a href="{{ route('reports.unconverted-items') }}"
+                                   class="flex items-center justify-between px-2.5 py-2 rounded-md text-[13px] font-medium transition-colors {{ request()->routeIs('reports.unconverted-items*') ? 'bg-surface text-brand border border-mist' : 'text-iron hover:bg-fog hover:text-onyx' }}">
+                                    <span class="flex items-center gap-2">
+                                        <svg class="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.75">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5m8.25 3v6.75m0 0l-3-3m3 3l3-3M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
+                                        </svg>
+                                        Stok Belum Dikonversi
+                                    </span>
+                                    @if(request()->routeIs('reports.unconverted-items*'))
+                                        <span class="w-1.5 h-1.5 rounded-full bg-brand"></span>
+                                    @endif
+                                </a>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div>
+                        <p class="px-2.5 mb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate">
                             Laporan Akuntansi
                         </p>
                         <ul class="space-y-0.5">

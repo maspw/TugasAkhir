@@ -1,7 +1,7 @@
 @extends('layouts.app')
 
-@section('title', 'Bukti Perolehan & Jurnal — ' . $acquisition->journal->no_ref)
-@section('breadcrumb', 'Perolehan Aset / ' . $acquisition->journal->no_ref)
+@section('title', 'Bukti Perolehan & Jurnal — ' . $acquisition->acquisition_code)
+@section('breadcrumb', 'Perolehan Aset / ' . $acquisition->acquisition_code)
 
 @section('content')
     @php
@@ -41,7 +41,7 @@
             <p class="text-[11px] font-semibold uppercase tracking-[0.12em] text-slate">Bukti Transaksi &amp; Jurnal Umum</p>
             <div class="mt-1 flex items-center gap-3 flex-wrap">
                 <h1 class="text-[24px] leading-[1.33] font-semibold tracking-[-0.02em] text-onyx font-mono">
-                    {{ $journal->no_ref }}
+                    {{ $acquisition->acquisition_code }}
                 </h1>
                 @if($isBalanced)
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -87,11 +87,15 @@
 
             <dl class="mt-4 space-y-2.5 text-sm">
                 <div class="flex justify-between gap-4">
+                    <dt class="text-slate">Kode Akuisisi Internal</dt>
+                    <dd class="font-mono font-semibold text-brand">{{ $acquisition->acquisition_code }}</dd>
+                </div>
+                <div class="flex justify-between gap-4">
                     <dt class="text-slate">Vendor / Pemberi</dt>
                     <dd class="font-medium text-onyx text-right">{{ $acquisition->vendor_name }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
-                    <dt class="text-slate">No. Faktur</dt>
+                    <dt class="text-slate">No. Faktur Vendor</dt>
                     <dd class="font-mono text-onyx">{{ $acquisition->invoice_no ?: '—' }}</dd>
                 </div>
                 <div class="flex justify-between gap-4">
@@ -143,7 +147,45 @@
                         Rp {{ number_format((float) $acquisition->total_amount, 2, ',', '.') }}
                     </dd>
                 </div>
-                @if($acquisition->source_type === 'credit')
+                {{-- Conversion Journals (Stage 2) if any --}}
+    @if($acquisition->journals && $acquisition->journals->isNotEmpty())
+        <div class="rounded-xl border border-mist bg-surface overflow-hidden mt-6">
+            <div class="px-5 py-4 border-b border-mist">
+                <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-onyx">Jurnal Konversi Aset Tetap (Tahap 2 — CNV)</h2>
+                <p class="text-xs text-slate mt-0.5">Reklasifikasi bertahap dari akun <span class="font-mono">1-2105</span> ke akun Aset Tetap kategori terkait.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-fog border-b border-mist h-[40px]">
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate">No. Jurnal</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate">Tgl Konversi</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate">Akun</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate text-right">Debit</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate text-right">Kredit</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-mist">
+                        @foreach($acquisition->journals as $cnvJournal)
+                            @foreach($cnvJournal->details as $idx => $entry)
+                                <tr class="h-[42px] hover:bg-paper">
+                                    <td class="px-5 font-mono text-xs text-brand">{{ $idx === 0 ? $cnvJournal->no_ref : '' }}</td>
+                                    <td class="px-5 font-mono text-xs text-iron">{{ $idx === 0 ? $cnvJournal->transaction_date?->format('d/m/Y') : '' }}</td>
+                                    <td class="px-5 {{ (float)$entry->kredit > 0 ? 'pl-10 text-iron' : 'font-medium text-onyx' }}">
+                                        <span class="font-mono text-xs">{{ $entry->account?->account_code }}</span> — {{ $entry->account?->account_name }}
+                                    </td>
+                                    <td class="px-5 text-right font-mono tabular-nums text-onyx">Rp {{ number_format((float)$entry->debit, 2, ',', '.') }}</td>
+                                    <td class="px-5 text-right font-mono tabular-nums text-onyx">Rp {{ number_format((float)$entry->kredit, 2, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
+    @if($acquisition->source_type === 'credit')
                     <div class="flex justify-between gap-4">
                         <dt class="text-slate">Total Dibayar</dt>
                         <dd class="font-mono tabular-nums text-iron">
@@ -307,6 +349,44 @@
             </table>
         </div>
     </div>
+    {{-- Conversion Journals (Stage 2) if any --}}
+    @if($acquisition->journals && $acquisition->journals->isNotEmpty())
+        <div class="rounded-xl border border-mist bg-surface overflow-hidden mt-6">
+            <div class="px-5 py-4 border-b border-mist">
+                <h2 class="text-[18px] font-semibold tracking-[-0.01em] text-onyx">Jurnal Konversi Aset Tetap (Tahap 2 — CNV)</h2>
+                <p class="text-xs text-slate mt-0.5">Reklasifikasi bertahap dari akun <span class="font-mono">1-2105</span> ke akun Aset Tetap kategori terkait.</p>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-fog border-b border-mist h-[40px]">
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate">No. Jurnal</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate">Tgl Konversi</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate">Akun</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate text-right">Debit</th>
+                            <th class="px-5 text-[12px] font-semibold uppercase tracking-wider text-slate text-right">Kredit</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-mist">
+                        @foreach($acquisition->journals as $cnvJournal)
+                            @foreach($cnvJournal->details as $idx => $entry)
+                                <tr class="h-[42px] hover:bg-paper">
+                                    <td class="px-5 font-mono text-xs text-brand">{{ $idx === 0 ? $cnvJournal->no_ref : '' }}</td>
+                                    <td class="px-5 font-mono text-xs text-iron">{{ $idx === 0 ? $cnvJournal->transaction_date?->format('d/m/Y') : '' }}</td>
+                                    <td class="px-5 {{ (float)$entry->kredit > 0 ? 'pl-10 text-iron' : 'font-medium text-onyx' }}">
+                                        <span class="font-mono text-xs">{{ $entry->account?->account_code }}</span> — {{ $entry->account?->account_name }}
+                                    </td>
+                                    <td class="px-5 text-right font-mono tabular-nums text-onyx">Rp {{ number_format((float)$entry->debit, 2, ',', '.') }}</td>
+                                    <td class="px-5 text-right font-mono tabular-nums text-onyx">Rp {{ number_format((float)$entry->kredit, 2, ',', '.') }}</td>
+                                </tr>
+                            @endforeach
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    @endif
+
     @if($acquisition->source_type === 'credit')
         <div class="rounded-xl border border-mist bg-surface overflow-hidden mt-6">
             <div class="px-5 py-4 border-b border-mist flex items-center justify-between gap-3">

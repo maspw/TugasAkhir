@@ -5,6 +5,9 @@ namespace App\Services;
 use App\Models\AcquisitionItem;
 use App\Models\Asset;
 use App\Models\ConsumableItem;
+use App\Models\JournalEntry;
+use App\Models\JournalHeader;
+use Carbon\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,9 +24,11 @@ class AcquisitionConversionService
 
     /**
      * Konversi/penetapan unit dari satu baris acquisition_items.
-     * Tidak membentuk jurnal: jurnal sudah diposting saat submit perolehan.
+     * - fixed_asset: membentuk unit Asset dengan conversion_date & Jurnal Tahap 2 (CNV-YYYYMM-XXXX):
+     *   Debit Akun Aset Tetap Kategori (1-21xx) / Kredit Aset Tetap Belum Dikonversi (1-2105).
+     * - consumable: mencatat unit persediaan tanpa jurnal tambahan (sudah di 1-14xx saat akuisisi).
      *
-     * @return array{assets: Collection<int, Asset>, consumable: ?ConsumableItem, quantity: int}
+     * @return array{assets: Collection<int, Asset>, consumable: ?ConsumableItem, journal: ?JournalHeader, quantity: int}
      */
     public function convert(int $acquisitionItemId, array $data): array
     {
@@ -36,6 +41,7 @@ class AcquisitionConversionService
 
             /** @var AcquisitionItem $item */
             $item = AcquisitionItem::query()
+                ->with(['acquisition', 'category'])
                 ->whereKey($acquisitionItemId)
                 ->whereHas('acquisition', fn ($query) => $query->where('tenant_id', $tenantId))
                 ->lockForUpdate()
@@ -61,8 +67,8 @@ class AcquisitionConversionService
             }
 
             $result = $item->isFixedAsset()
-                ? $this->convertFixedAsset($tenantId, $item, $data, $quantity)
-                : $this->convertConsumable($tenantId, $item, $quantity);
+                ? $this->convertFixedAsset((int) $tenantId, $item, $data, $quantity)
+                : $this->convertConsumable((int) $tenantId, $item, $quantity);
 
             $item->converted_qty = (int) $item->converted_qty + $quantity;
             $item->save();
@@ -80,6 +86,21 @@ class AcquisitionConversionService
                 'quantity' => 'Kategori aset pada item perolehan tidak ditemukan.',
             ]);
         }
+
+        $acquisition = $item->acquisition;
+        $acquisitionDateObj = $acquisition->acquisition_date->copy()->startOfDay();
+        $acquisitionDate = $acquisitionDateObj->toDateString();
+
+        $rawConversionDate = $data['conversion_date'] ?? max(now()->toDateString(), $acquisitionDate);
+        $conversionDateObj = Carbon::parse($rawConversionDate)->startOfDay();
+
+        if ($conversionDateObj->lt($acquisitionDateObj)) {
+            throw ValidationException::withMessages([
+                'conversion_date' => 'Tanggal konversi tidak boleh lebih awal dari tanggal akuisisi (' . $acquisitionDateObj->format('d/m/Y') . ').',
+            ]);
+        }
+
+        $conversionDate = $conversionDateObj->toDateString();
 
         $condition = (string) ($data['condition'] ?? self::CONDITION_NEW);
 
@@ -142,7 +163,6 @@ class AcquisitionConversionService
             throw new RuntimeException('Harga satuan item perolehan tidak valid.');
         }
 
-        $acquisitionDate = $item->acquisition->acquisition_date->toDateString();
         $assets = collect();
 
         for ($unit = 0; $unit < $quantity; $unit++) {
@@ -157,6 +177,7 @@ class AcquisitionConversionService
                 ),
                 'asset_name'               => $item->item_name,
                 'acquisition_date'         => $acquisitionDate,
+                'conversion_date'          => $conversionDate,
                 'acquisition_cost'         => $unitCost,
                 'book_value'               => $unitCost,
                 'accumulated_depreciation' => 0,
@@ -165,7 +186,6 @@ class AcquisitionConversionService
                 'status'                   => 'active',
             ]);
 
-            // Umur ekonomi ditetapkan di level batch lalu dikunci dari edit master.
             $asset->forceFill([
                 'useful_life_months'          => $months,
                 'useful_life_locked'          => $months !== null,
@@ -176,7 +196,46 @@ class AcquisitionConversionService
             $assets->push($asset);
         }
 
-        return ['assets' => $assets, 'consumable' => null];
+        // Jurnal Tahap 2 (Reklasifikasi Konversi Parsial / Penuh):
+        // Debit Akun Aset Tetap Kategori (1-21xx) / Kredit Aset Tetap Belum Dikonversi (1-2105)
+        $convertedTotal = round($quantity * $unitCost, 2);
+        $assetAccount = $this->acquisitionService->resolveAssetAccount($category);
+        $clearingAccount = $this->acquisitionService->resolveUnconvertedAssetAccount($tenantId);
+
+        $journal = JournalHeader::create([
+            'tenant_id'        => $tenantId,
+            'no_ref'           => $this->generateConversionJournalRef($conversionDateObj),
+            'transaction_date' => $conversionDate,
+            'description'      => sprintf(
+                'Konversi %d unit %s dari %s ke register aset tetap',
+                $quantity,
+                $item->item_name,
+                $acquisition->acquisition_code
+            ),
+            'source_type'      => 'conversion',
+            'source_code'      => $acquisition->acquisition_code,
+            'acquisition_id'   => $acquisition->acquisition_id,
+        ]);
+
+        JournalEntry::create([
+            'journal_id' => $journal->journal_id,
+            'account_id' => $assetAccount->account_id,
+            'debit'      => $convertedTotal,
+            'kredit'     => 0.00,
+        ]);
+
+        JournalEntry::create([
+            'journal_id' => $journal->journal_id,
+            'account_id' => $clearingAccount->account_id,
+            'debit'      => 0.00,
+            'kredit'     => $convertedTotal,
+        ]);
+
+        return [
+            'assets'     => $assets,
+            'consumable' => null,
+            'journal'    => $journal,
+        ];
     }
 
     private function convertConsumable(int $tenantId, AcquisitionItem $item, int $quantity): array
@@ -189,6 +248,30 @@ class AcquisitionConversionService
             'unit_cost'           => round((float) $item->unit_cost, 2),
         ]);
 
-        return ['assets' => collect(), 'consumable' => $consumable];
+        return [
+            'assets'     => collect(),
+            'consumable' => $consumable,
+            'journal'    => null,
+        ];
+    }
+
+    private function generateConversionJournalRef(Carbon $conversionDate): string
+    {
+        $prefix = 'CNV-' . $conversionDate->format('Ym') . '-';
+
+        $lastRef = JournalHeader::withoutGlobalScopes()
+            ->where('no_ref', 'like', "{$prefix}%")
+            ->orderByDesc('no_ref')
+            ->value('no_ref');
+
+        $nextNumber = $lastRef ? ((int) substr($lastRef, -4)) + 1 : 1;
+
+        do {
+            $candidate = $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
+            $exists = JournalHeader::withoutGlobalScopes()->where('no_ref', $candidate)->exists();
+            $nextNumber++;
+        } while ($exists);
+
+        return $candidate;
     }
 }

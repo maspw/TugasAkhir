@@ -53,6 +53,7 @@ class DepreciationController extends Controller
 
     public function create(Request $request): View
     {
+        $tenant = auth()->user()->tenant;
         $tenantId = auth()->user()->tenant_id;
         $minPeriod = $this->depreciationService->minimumPeriod($tenantId);
 
@@ -63,7 +64,7 @@ class DepreciationController extends Controller
         } elseif ($period < $minPeriod) {
             session()->flash(
                 'warning',
-                "Periode {$period} berada sebelum batas tutup buku. Periode disesuaikan otomatis ke {$minPeriod} (berurutan sesuai siklus tutup buku bulanan)."
+                "Periode {$period} merupakan periode penyusutan yang sudah diposting / terkunci. Periode disesuaikan otomatis ke {$minPeriod}."
             );
 
             $period = $minPeriod;
@@ -75,6 +76,7 @@ class DepreciationController extends Controller
         $accumulatedAccount = ChartOfAccount::where('account_code', '1-2190')->first();
 
         return view('depreciations.create', compact(
+            'tenant',
             'period',
             'minPeriod',
             'preview',
@@ -101,6 +103,22 @@ class DepreciationController extends Controller
                 ->withInput()
                 ->withErrors(['system' => 'Gagal memproses penyusutan: ' . $e->getMessage()]);
         }
+    }
+
+    public function updateSettings(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'depreciation_run_day'    => ['required', 'integer', 'min:1', 'max:28'],
+            'depreciation_cutoff_day' => ['required', 'integer', 'min:1', 'max:28'],
+        ]);
+
+        $tenant = auth()->user()->tenant;
+        $tenant?->update([
+            'depreciation_run_day'    => (int) $validated['depreciation_run_day'],
+            'depreciation_cutoff_day' => (int) $validated['depreciation_cutoff_day'],
+        ]);
+
+        return back()->with('success', 'Parameter tanggal penyusutan dan batas cut-off konversi berhasil diperbarui.');
     }
 
     public function show(int $journal): View

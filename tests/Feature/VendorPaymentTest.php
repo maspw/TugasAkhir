@@ -117,14 +117,14 @@ class VendorPaymentTest extends TestCase
         $this->assertSame($this->cashAccount->account_id, $firstPayment->payment_account_id);
         $this->assertStringStartsWith('PAY-', $firstPayment->journal->no_ref);
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $firstPayment->journal_id,
             'account_id' => $this->debtAccount->account_id,
             'debit'      => '4000000.00',
             'kredit'     => '0.00',
         ]);
 
-        $this->assertDatabaseHas('journal_details', [
+        $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $firstPayment->journal_id,
             'account_id' => $this->cashAccount->account_id,
             'debit'      => '0.00',
@@ -313,8 +313,9 @@ class VendorPaymentTest extends TestCase
         $item = $acquisition->items()->firstOrFail();
 
         $this->post('/acquisitions/' . $item->acquisition_item_id . '/convert', [
-            'quantity'  => 1,
-            'condition' => 'new',
+            'quantity'        => 1,
+            'condition'       => 'new',
+            'conversion_date' => '2026-05-10',
         ])->assertSessionHasNoErrors();
 
         return Asset::withoutGlobalScopes()

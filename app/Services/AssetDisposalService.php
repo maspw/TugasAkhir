@@ -145,6 +145,8 @@ class AssetDisposalService
                     $asset->asset_name,
                     $asset->asset_code
                 ),
+                'source_type'      => 'disposal',
+                'source_code'      => $asset->asset_code,
             ]);
 
             foreach ($entries as $entry) {

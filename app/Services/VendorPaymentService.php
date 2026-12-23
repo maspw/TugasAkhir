@@ -79,10 +79,14 @@ class VendorPaymentService
                 'no_ref'           => $this->generateJournalRef($paymentDate),
                 'transaction_date' => $paymentDate->toDateString(),
                 'description'      => sprintf(
-                    'Pembayaran faktur %s kepada %s',
+                    'Pembayaran %s (Faktur %s) kepada %s',
+                    $acquisition->acquisition_code ?: '-',
                     $acquisition->invoice_no ?: '-',
                     $acquisition->vendor_name
                 ),
+                'source_type'      => 'vendor_payment',
+                'source_code'      => $acquisition->acquisition_code,
+                'acquisition_id'   => $acquisition->acquisition_id,
             ]);
 
             JournalDetail::create([
