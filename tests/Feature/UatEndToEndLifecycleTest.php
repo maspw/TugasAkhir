@@ -309,7 +309,7 @@ class UatEndToEndLifecycleTest extends TestCase
         $this->assertStringStartsWith('IMP-202611-', $impairment->journal->no_ref);
         $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $impairment->journal_id,
-            'account_id' => $coa('5-1200')->account_id,
+            'account_id' => $coa('7-1100')->account_id,
             'debit'      => '11800000.00',
             'kredit'     => '0.00',
         ]);
@@ -365,7 +365,7 @@ class UatEndToEndLifecycleTest extends TestCase
         ]);
         $this->assertDatabaseHas('journal_entries', [
             'journal_id' => $reversal->journal_id,
-            'account_id' => $coa('4-1200')->account_id,
+            'account_id' => $coa('7-1150')->account_id,
             'debit'      => '0.00',
             'kredit'     => '11600000.00',
         ]);
@@ -495,15 +495,20 @@ class UatEndToEndLifecycleTest extends TestCase
             ->assertOk()
             ->assertSee('Rp 700.000,00');
 
-        // 4-1200 Pembalikan Impairment: Kredit 11.600.000 = Rp 11.600.000,00
-        $this->get(route('accounting.ledger', ['account_id' => $coa('4-1200')->account_id]))
+        // 7-1150 Pendapatan Pembalikan Impairment: Kredit 11.600.000 = Rp 11.600.000,00
+        $this->get(route('accounting.ledger', ['account_id' => $coa('7-1150')->account_id]))
             ->assertOk()
             ->assertSee('Rp 11.600.000,00');
 
-        // 5-1200 Beban Pemeliharaan / Rugi Impairment: Debit 2.400.000 + Debit 11.800.000 = Rp 14.200.000,00
+        // 5-1200 Beban Pemeliharaan (OpEx murni): Debit 2.400.000 = Rp 2.400.000,00
         $this->get(route('accounting.ledger', ['account_id' => $coa('5-1200')->account_id]))
             ->assertOk()
-            ->assertSee('Rp 14.200.000,00');
+            ->assertSee('Rp 2.400.000,00');
+
+        // 7-1100 Rugi Penurunan Nilai (PSAK 48 murni): Debit 11.800.000 = Rp 11.800.000,00
+        $this->get(route('accounting.ledger', ['account_id' => $coa('7-1100')->account_id]))
+            ->assertOk()
+            ->assertSee('Rp 11.800.000,00');
 
         // 9c. Kartu Aset Tetap: Mesin Roasting (NBV akhir 58.000.000) & Server Rack #2 (NBV akhir Rp 0)
         $this->get(route('reports.asset-card', ['asset_id' => $roasting->asset_id]))

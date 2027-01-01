@@ -47,7 +47,7 @@ class AssetDisposalController extends Controller
                     'asset_id'               => $asset->asset_id,
                     'asset_code'             => $asset->asset_code,
                     'asset_name'             => $asset->asset_name,
-                    'asset_account_code'     => $asset->category?->asset_account_code ?? '1-2100',
+                    'asset_account_code'     => $asset->category?->asset_account_code ?? config('accounting.accounts.default_fixed_asset'),
                     'acquisition_cost'       => $cost,
                     'accumulated_depreciation' => $accDep,
                     'accumulated_impairment' => $accImp,

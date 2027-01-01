@@ -14,9 +14,6 @@ use RuntimeException;
 
 class ImpairmentReversalService
 {
-    private const ACCUMULATED_ACCOUNT_CODE = '1-2195';
-    private const REVERSAL_INCOME_ACCOUNT_CODE = '4-1200';
-
     public function calculateHypotheticalCarryingAmount(Asset $asset): float
     {
         $asset->loadMissing('category');
@@ -130,8 +127,8 @@ class ImpairmentReversalService
             $reversalAmount = round(min($recoverableAmount - $carryingBefore, $maxAllowedReversal), 2);
             $carryingAfter = round($carryingBefore + $reversalAmount, 2);
 
-            $accumulatedAccount = $this->account($tenantId, self::ACCUMULATED_ACCOUNT_CODE);
-            $incomeAccount = $this->account($tenantId, self::REVERSAL_INCOME_ACCOUNT_CODE);
+            $accumulatedAccount = $this->account($tenantId, (string) config('accounting.accounts.accumulated_impairment', '1-2195'));
+            $incomeAccount = $this->account($tenantId, (string) config('accounting.accounts.impairment_reversal_income', '7-1150'));
 
             $journal = JournalHeader::create([
                 'tenant_id'        => $tenantId,

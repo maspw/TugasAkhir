@@ -16,7 +16,7 @@
                 Penurunan Nilai Aset Tetap
             </h1>
             <p class="mt-1 text-[13px] text-slate">
-                Riwayat pencatatan rugi penurunan nilai (<em>impairment loss</em>) beserta jurnal otomatis ke akun <span class="font-mono">5-1200</span> &amp; <span class="font-mono">1-2195</span>.
+                Riwayat pencatatan rugi penurunan nilai (<em>impairment loss</em>) beserta jurnal otomatis ke akun <span class="font-mono">{{ config('accounting.accounts.impairment_loss') }}</span> &amp; <span class="font-mono">{{ config('accounting.accounts.accumulated_impairment') }}</span>.
             </p>
         </div>
 

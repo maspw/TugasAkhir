@@ -14,13 +14,6 @@ use RuntimeException;
 
 class AssetDisposalService
 {
-    private const CASH_ACCOUNT_CODE = '1-1100';
-    private const ACCUMULATED_DEP_CODE = '1-2190';
-    private const ACCUMULATED_IMP_CODE = '1-2195';
-    private const GAIN_ACCOUNT_CODE = '4-1100';
-    private const LOSS_ACCOUNT_CODE = '5-1300';
-    private const DEFAULT_ASSET_CODE = '1-2100';
-
     public function record(array $data, int $userId): AssetDisposal
     {
         return DB::transaction(function () use ($data, $userId) {
@@ -83,27 +76,27 @@ class AssetDisposalService
             $entries = [];
             if ($proceedsAmount > 0) {
                 $entries[] = [
-                    'account_id' => $this->account($tenantId, self::CASH_ACCOUNT_CODE)->account_id,
+                    'account_id' => $this->account($tenantId, (string) config('accounting.accounts.cash', '1-1100'))->account_id,
                     'debit'      => $proceedsAmount,
                     'kredit'     => 0.00,
                 ];
             }
             if ($accDep > 0) {
                 $entries[] = [
-                    'account_id' => $this->account($tenantId, self::ACCUMULATED_DEP_CODE)->account_id,
+                    'account_id' => $this->account($tenantId, (string) config('accounting.accounts.accumulated_depreciation', '1-2190'))->account_id,
                     'debit'      => $accDep,
                     'kredit'     => 0.00,
                 ];
             }
             if ($accImp > 0) {
                 $entries[] = [
-                    'account_id' => $this->account($tenantId, self::ACCUMULATED_IMP_CODE)->account_id,
+                    'account_id' => $this->account($tenantId, (string) config('accounting.accounts.accumulated_impairment', '1-2195'))->account_id,
                     'debit'      => $accImp,
                     'kredit'     => 0.00,
                 ];
             }
 
-            $assetAccountCode = $asset->category?->asset_account_code ?: self::DEFAULT_ASSET_CODE;
+            $assetAccountCode = trim((string) ($asset->category?->asset_account_code ?: config('accounting.accounts.default_fixed_asset', '1-2100')));
             if ($cost > 0) {
                 $entries[] = [
                     'account_id' => $this->account($tenantId, $assetAccountCode)->account_id,
@@ -114,13 +107,13 @@ class AssetDisposalService
 
             if ($gainLoss > 0) {
                 $entries[] = [
-                    'account_id' => $this->account($tenantId, self::GAIN_ACCOUNT_CODE)->account_id,
+                    'account_id' => $this->account($tenantId, (string) config('accounting.accounts.disposal_gain', '4-1100'))->account_id,
                     'debit'      => 0.00,
                     'kredit'     => $gainLoss,
                 ];
             } elseif ($gainLoss < 0) {
                 $entries[] = [
-                    'account_id' => $this->account($tenantId, self::LOSS_ACCOUNT_CODE)->account_id,
+                    'account_id' => $this->account($tenantId, (string) config('accounting.accounts.disposal_loss', '5-1300'))->account_id,
                     'debit'      => abs($gainLoss),
                     'kredit'     => 0.00,
                 ];

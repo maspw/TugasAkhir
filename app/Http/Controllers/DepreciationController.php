@@ -72,8 +72,8 @@ class DepreciationController extends Controller
 
         $preview = $this->depreciationService->previewBatch($tenantId, $period);
 
-        $expenseAccount = ChartOfAccount::where('account_code', '5-1100')->first();
-        $accumulatedAccount = ChartOfAccount::where('account_code', '1-2190')->first();
+        $expenseAccount = ChartOfAccount::where('account_code', config('accounting.accounts.depreciation_expense'))->first();
+        $accumulatedAccount = ChartOfAccount::where('account_code', config('accounting.accounts.accumulated_depreciation'))->first();
 
         return view('depreciations.create', compact(
             'tenant',

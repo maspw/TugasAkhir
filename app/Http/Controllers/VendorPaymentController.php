@@ -95,8 +95,8 @@ class VendorPaymentController extends Controller
                 ->with('error', 'Faktur ini sudah lunas.');
         }
 
-        $cashAccount = ChartOfAccount::where('account_code', '1-1100')->firstOrFail();
-        $debtAccount = ChartOfAccount::where('account_code', '2-1100')->firstOrFail();
+        $cashAccount = ChartOfAccount::where('account_code', config('accounting.accounts.cash'))->firstOrFail();
+        $debtAccount = ChartOfAccount::where('account_code', config('accounting.accounts.accounts_payable'))->firstOrFail();
 
         return view('vendor-payments.create', compact(
             'acquisition',

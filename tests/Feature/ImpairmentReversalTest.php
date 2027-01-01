@@ -51,9 +51,9 @@ class ImpairmentReversalTest extends TestCase
             ['1-2100', 'Aset Tetap – Peralatan dan Mesin', 'Aset Tidak Lancar', 'debit'],
             ['1-2190', 'Akumulasi Penyusutan Aset Tetap', 'Kontra-Aset', 'kredit'],
             ['1-2195', 'Akumulasi Penurunan Nilai Aset Tetap', 'Kontra-Aset', 'kredit'],
-            ['4-1200', 'Pembalikan Rugi Penurunan Nilai Aset Tetap', 'Pendapatan', 'kredit'],
             ['5-1100', 'Beban Penyusutan Aset Tetap', 'Beban Operasional', 'debit'],
-            ['5-1200', 'Rugi Penurunan Nilai Aset Tetap', 'Beban Operasional', 'debit'],
+            ['7-1100', 'Rugi Penurunan Nilai', 'Beban Lain-Lain', 'debit'],
+            ['7-1150', 'Pendapatan Pembalikan Rugi Penurunan Nilai', 'Pendapatan Lain-Lain', 'kredit'],
         ];
 
         foreach ($coas as [$code, $name, $type, $normal]) {

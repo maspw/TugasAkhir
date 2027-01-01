@@ -55,8 +55,8 @@ class AssetDisposalTest extends TestCase
             ['1-2195', 'Akumulasi Penurunan Nilai Aset Tetap', 'Kontra-Aset', 'kredit'],
             ['4-1100', 'Laba Pelepasan Aset Tetap', 'Pendapatan', 'kredit'],
             ['5-1100', 'Beban Penyusutan Aset Tetap', 'Beban Operasional', 'debit'],
-            ['5-1200', 'Rugi Penurunan Nilai Aset Tetap', 'Beban Operasional', 'debit'],
             ['5-1300', 'Rugi Pelepasan Aset Tetap', 'Beban Operasional', 'debit'],
+            ['7-1100', 'Rugi Penurunan Nilai', 'Beban Lain-Lain', 'debit'],
         ];
 
         foreach ($coas as [$code, $name, $type, $normal]) {

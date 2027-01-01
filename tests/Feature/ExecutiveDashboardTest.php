@@ -84,7 +84,7 @@ class ExecutiveDashboardTest extends TestCase
                 ['1-2190', 'Akumulasi Penyusutan', 'Kontra-Aset', 'kredit'],
                 ['1-2195', 'Akumulasi Impairment', 'Kontra-Aset', 'kredit'],
                 ['5-1100', 'Beban Penyusutan', 'Beban Operasional', 'debit'],
-                ['5-1200', 'Rugi Impairment', 'Beban Operasional', 'debit'],
+                ['7-1100', 'Rugi Penurunan Nilai', 'Beban Lain-Lain', 'debit'],
             ] as [$code, $name, $type, $normal]) {
                 ChartOfAccount::withoutGlobalScopes()->create([
                     'tenant_id'      => $tenant->tenant_id,

@@ -44,8 +44,10 @@ class AcquisitionController extends Controller
         $categories = AssetCategory::orderBy('category_name')->get();
         $accounts = ChartOfAccount::orderBy('account_code')->get()->keyBy('account_code');
 
-        $categoryMap = $categories->mapWithKeys(function (AssetCategory $cat) use ($accounts) {
-            $code = $cat->asset_account_code ?: '1-2100';
+        $accCfg = config('accounting.accounts');
+
+        $categoryMap = $categories->mapWithKeys(function (AssetCategory $cat) use ($accounts, $accCfg) {
+            $code = $cat->asset_account_code ?: $accCfg['default_fixed_asset'];
             $acc = $accounts->get($code);
 
             return [
@@ -61,33 +63,34 @@ class AcquisitionController extends Controller
 
         $paymentMap = [
             Acquisition::SOURCE_CASH => [
-                'code' => $accounts->get('1-1100')?->account_code ?? '1-1100',
-                'name' => $accounts->get('1-1100')?->account_name ?? 'Kas / Bank',
+                'code' => $accounts->get($accCfg['cash'])?->account_code ?? $accCfg['cash'],
+                'name' => $accounts->get($accCfg['cash'])?->account_name ?? 'Kas / Bank',
             ],
             Acquisition::SOURCE_CREDIT => [
-                'code' => $accounts->get('2-1100')?->account_code ?? '2-1100',
-                'name' => $accounts->get('2-1100')?->account_name ?? 'Utang Usaha',
+                'code' => $accounts->get($accCfg['accounts_payable'])?->account_code ?? $accCfg['accounts_payable'],
+                'name' => $accounts->get($accCfg['accounts_payable'])?->account_name ?? 'Utang Usaha',
             ],
             Acquisition::SOURCE_GRANT => [
-                'code' => $accounts->get('4-1200')?->account_code ?? '4-1200',
-                'name' => $accounts->get('4-1200')?->account_name ?? 'Pendapatan Hibah',
+                'code' => $accounts->get($accCfg['grant_income'])?->account_code ?? $accCfg['grant_income'],
+                'name' => $accounts->get($accCfg['grant_income'])?->account_name ?? 'Pendapatan Hibah',
             ],
             Acquisition::SOURCE_GIFT => [
-                'code' => $accounts->get('4-1300')?->account_code ?? '4-1300',
-                'name' => $accounts->get('4-1300')?->account_name ?? 'Pendapatan Sumbangan',
+                'code' => $accounts->get($accCfg['gift_income'])?->account_code ?? $accCfg['gift_income'],
+                'name' => $accounts->get($accCfg['gift_income'])?->account_name ?? 'Pendapatan Sumbangan',
             ],
         ];
 
-        $consumable = $accounts->first(fn ($acc) => str_starts_with($acc->account_code, '1-14'));
+        $consumable = $accounts->get($accCfg['consumable'])
+            ?? $accounts->first(fn ($acc) => str_starts_with($acc->account_code, $accCfg['consumable_prefix']));
 
         $consumableAccount = [
-            'code' => $consumable?->account_code ?? '1-1400',
+            'code' => $consumable?->account_code ?? $accCfg['consumable'],
             'name' => $consumable?->account_name ?? 'Perlengkapan & Bahan Habis Pakai',
         ];
 
-        $clearing = $accounts->get('1-2105');
+        $clearing = $accounts->get($accCfg['unconverted_asset']);
         $clearingAccount = [
-            'code' => $clearing?->account_code ?? '1-2105',
+            'code' => $clearing?->account_code ?? $accCfg['unconverted_asset'],
             'name' => $clearing?->account_name ?? 'Aset Tetap Belum Dikonversi',
         ];
 

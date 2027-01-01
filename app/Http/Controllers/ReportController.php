@@ -412,7 +412,7 @@ class ReportController extends Controller
     {
         $account = ChartOfAccount::withoutGlobalScopes()
             ->where('tenant_id', $tenantId)
-            ->where('account_code', '1-2105')
+            ->where('account_code', config('accounting.accounts.unconverted_asset'))
             ->first();
 
         if (! $account) {
