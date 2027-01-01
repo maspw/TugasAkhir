@@ -15,26 +15,12 @@ use RuntimeException;
 
 class AcquisitionService
 {
-    public const UNCONVERTED_ASSET_ACCOUNT_CODE = '1-2105';
-
-    /**
-     * Mapping sumber perolehan ke akun COA kredit.
-     */
-    private const CREDIT_ACCOUNT_MAP = [
-        Acquisition::SOURCE_CASH   => '1-1100', // Kas / Bank
-        Acquisition::SOURCE_CREDIT => '2-1100', // Utang Usaha
-        Acquisition::SOURCE_GRANT  => '4-1200', // Pendapatan Hibah
-        Acquisition::SOURCE_GIFT   => '4-1300', // Pendapatan Sumbangan
-    ];
-
     private const PAYMENT_STATUS_MAP = [
         Acquisition::SOURCE_CASH   => Acquisition::PAYMENT_PAID,
         Acquisition::SOURCE_CREDIT => Acquisition::PAYMENT_UNPAID,
         Acquisition::SOURCE_GRANT  => Acquisition::PAYMENT_NOT_APPLICABLE,
         Acquisition::SOURCE_GIFT   => Acquisition::PAYMENT_NOT_APPLICABLE,
     ];
-
-    private const CONSUMABLE_ACCOUNT_PREFIX = '1-14';
 
     /**
      * Simpan satu dokumen perolehan (header + detail) beserta jurnal Tahap 1 (ACQ).
@@ -234,31 +220,45 @@ class AcquisitionService
      */
     public function resolveUnconvertedAssetAccount(int $tenantId): ChartOfAccount
     {
+        $code = (string) config('accounting.accounts.unconverted_asset', '1-2105');
+
         return ChartOfAccount::withoutGlobalScopes()->firstOrCreate(
             [
                 'tenant_id'    => $tenantId,
-                'account_code' => self::UNCONVERTED_ASSET_ACCOUNT_CODE,
+                'account_code' => $code,
             ],
             [
-                'account_name'   => 'Aset Tetap Belum Dikonversi',
-                'account_type'   => 'Aset Tidak Lancar',
-                'normal_balance' => 'debit',
+                'account_name'     => 'Aset Tetap Belum Dikonversi',
+                'account_type'     => 'Aset Tidak Lancar',
+                'normal_balance'   => 'debit',
+                'is_system_locked' => true,
             ]
         );
     }
 
     /**
-     * Resolve akun COA Aset Tetap berdasarkan `asset_account_code` pada kategori aset (digunakan saat konversi Tahap 2).
+     * Resolve akun COA Aset Tetap berdasarkan `asset_account_code` pada kategori aset (fail-fast tanpa silent fallback).
      */
     public function resolveAssetAccount(AssetCategory $category): ChartOfAccount
     {
-        $accountCode = $category->asset_account_code ?: '1-2100';
+        $accountCode = trim((string) $category->asset_account_code);
 
-        $account = ChartOfAccount::where('account_code', $accountCode)->first()
-            ?? ChartOfAccount::where('account_code', 'like', '1-21%')
-                ->where('account_code', '!=', self::UNCONVERTED_ASSET_ACCOUNT_CODE)
-                ->orderBy('account_code')
-                ->first();
+        if ($accountCode === '') {
+            throw new RuntimeException(
+                "Kategori aset '{$category->category_name}' tidak memiliki kode akun COA Aset Tetap."
+            );
+        }
+
+        $query = ChartOfAccount::withoutGlobalScopes()
+            ->where('account_code', $accountCode);
+
+        if ($category->tenant_id) {
+            $query->where('tenant_id', $category->tenant_id);
+        } elseif (auth()->hasUser() && auth()->user()->tenant_id) {
+            $query->where('tenant_id', auth()->user()->tenant_id);
+        }
+
+        $account = $query->first();
 
         if (! $account) {
             throw new RuntimeException("Akun COA Aset Tetap ({$accountCode}) tidak ditemukan untuk tenant ini.");
@@ -268,37 +268,44 @@ class AcquisitionService
     }
 
     /**
-     * Resolve akun perlengkapan/bahan habis pakai (1-14xx).
+     * Resolve akun perlengkapan/bahan habis pakai (1-1400 / 1-14xx).
      */
     public function resolveConsumableAccount(): ChartOfAccount
     {
-        $account = ChartOfAccount::where('account_code', 'like', self::CONSUMABLE_ACCOUNT_PREFIX . '%')
-            ->orderBy('account_code')
-            ->first();
+        $exactCode = (string) config('accounting.accounts.consumable', '1-1400');
+        $prefix = (string) config('accounting.accounts.consumable_prefix', '1-14');
+
+        $account = ChartOfAccount::where('account_code', $exactCode)->first()
+            ?? ChartOfAccount::where('account_code', 'like', $prefix . '%')
+                ->orderBy('account_code')
+                ->first();
 
         if (! $account) {
-            throw new RuntimeException('Akun perlengkapan/bahan habis pakai (1-14xx) tidak ditemukan untuk tenant ini.');
+            throw new RuntimeException("Akun perlengkapan/bahan habis pakai ({$exactCode}) tidak ditemukan untuk tenant ini.");
         }
 
         return $account;
     }
 
     /**
-     * Resolve akun COA lawan berdasarkan sumber perolehan.
+     * Resolve akun COA lawan berdasarkan sumber perolehan (fail-fast tanpa wildcard fallback).
      */
     public function resolveCreditAccount(string $sourceType): ChartOfAccount
     {
-        $accountCode = self::CREDIT_ACCOUNT_MAP[$sourceType] ?? null;
+        $creditAccountMap = [
+            Acquisition::SOURCE_CASH   => (string) config('accounting.accounts.cash', '1-1100'),
+            Acquisition::SOURCE_CREDIT => (string) config('accounting.accounts.accounts_payable', '2-1100'),
+            Acquisition::SOURCE_GRANT  => (string) config('accounting.accounts.grant_income', '4-1200'),
+            Acquisition::SOURCE_GIFT   => (string) config('accounting.accounts.gift_income', '4-1300'),
+        ];
+
+        $accountCode = $creditAccountMap[$sourceType] ?? null;
 
         if (! $accountCode) {
             throw new RuntimeException("Sumber perolehan '{$sourceType}' tidak memiliki mapping COA.");
         }
 
         $account = ChartOfAccount::where('account_code', $accountCode)->first();
-
-        if (! $account && in_array($sourceType, [Acquisition::SOURCE_GRANT, Acquisition::SOURCE_GIFT], true)) {
-            $account = ChartOfAccount::where('account_code', 'like', '4-%')->orderBy('account_code')->first();
-        }
 
         if (! $account) {
             throw new RuntimeException("Akun COA lawan ({$accountCode}) tidak ditemukan untuk tenant ini.");

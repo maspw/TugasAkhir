@@ -16,7 +16,7 @@
                 Pembalikan Penurunan Nilai Aset
             </h1>
             <p class="mt-1 text-[13px] text-slate">
-                Riwayat pemulihan nilai tercatat aset (<em>reversal of impairment loss</em>) beserta jurnal otomatis ke akun <span class="font-mono">1-2195</span> &amp; <span class="font-mono">4-1200</span>.
+                Riwayat pemulihan nilai tercatat aset (<em>reversal of impairment loss</em>) beserta jurnal otomatis ke akun <span class="font-mono">{{ config('accounting.accounts.accumulated_impairment') }}</span> &amp; <span class="font-mono">{{ config('accounting.accounts.impairment_reversal_income') }}</span>.
             </p>
         </div>
 

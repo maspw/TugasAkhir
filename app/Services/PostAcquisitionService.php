@@ -13,10 +13,6 @@ use RuntimeException;
 
 class PostAcquisitionService
 {
-    private const OPEX_EXPENSE_ACCOUNT = '5-1200'; // Beban Pemeliharaan dan Perbaikan Aset
-    private const CASH_ACCOUNT = '1-1100';         // Kas / Bank
-    private const DEFAULT_ASSET_ACCOUNT = '1-2100';
-
     /**
      * Catat pengeluaran pasca-perolehan (OpEx / CapEx) beserta auto-jurnal atomik.
      *
@@ -68,7 +64,7 @@ class PostAcquisitionService
                     $asset->asset_code
                 );
             } else {
-                $debitAccount = $this->account(self::OPEX_EXPENSE_ACCOUNT);
+                $debitAccount = $this->account((string) config('accounting.accounts.maintenance_expense', '5-1200'));
                 $prefix = 'MNT';
                 $description = sprintf(
                     'Pemeliharaan aset %s (%s)',
@@ -77,7 +73,7 @@ class PostAcquisitionService
                 );
             }
 
-            $creditAccount = $this->account(self::CASH_ACCOUNT);
+            $creditAccount = $this->account((string) config('accounting.accounts.cash', '1-1100'));
 
             $journalHeader = JournalHeader::create([
                 'tenant_id'        => $asset->tenant_id,
@@ -128,15 +124,17 @@ class PostAcquisitionService
     }
 
     /**
-     * Akun aset tetap: asset->category->assetAccountCode / fallback 1-2100.
+     * Akun aset tetap sesuai kategori aset (fail-fast tanpa silent fallback ke 1-21% lain).
      */
     private function resolveAssetAccount(Asset $asset): ChartOfAccount
     {
         $category = $asset->category;
-        $accountCode = $category?->asset_account_code ?: self::DEFAULT_ASSET_ACCOUNT;
+        $accountCode = trim((string) ($category?->asset_account_code ?: config('accounting.accounts.default_fixed_asset', '1-2100')));
 
-        $account = ChartOfAccount::where('account_code', $accountCode)->first()
-            ?? ChartOfAccount::where('account_code', 'like', '1-21%')->orderBy('account_code')->first();
+        $account = ChartOfAccount::withoutGlobalScopes()
+            ->where('tenant_id', $asset->tenant_id)
+            ->where('account_code', $accountCode)
+            ->first();
 
         if (! $account) {
             throw new RuntimeException("Akun COA Aset Tetap ({$accountCode}) tidak ditemukan untuk tenant ini.");

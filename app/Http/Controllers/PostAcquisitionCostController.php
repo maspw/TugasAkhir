@@ -103,14 +103,14 @@ class PostAcquisitionCostController extends Controller
                     'book_value'       => (float) $asset->book_value,
                     'account_code'     => $account?->account_code
                         ?? $asset->category?->asset_account_code
-                        ?? '1-2100',
+                        ?? config('accounting.accounts.default_fixed_asset'),
                     'account_name'     => $account?->account_name ?? 'Aset Tetap',
                 ],
             ];
         });
 
-        $opexAccount = ChartOfAccount::where('account_code', '5-1200')->first();
-        $cashAccount = ChartOfAccount::where('account_code', '1-1100')->first();
+        $opexAccount = ChartOfAccount::where('account_code', config('accounting.accounts.maintenance_expense'))->first();
+        $cashAccount = ChartOfAccount::where('account_code', config('accounting.accounts.cash'))->first();
 
         return view('post-acquisition-costs.create', compact('assets', 'assetMap', 'opexAccount', 'cashAccount'));
     }

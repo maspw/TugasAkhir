@@ -140,12 +140,12 @@
                     </thead>
                     <tbody class="divide-y divide-mist">
                         <tr class="h-9">
-                            <td class="px-3 font-mono text-onyx">5-1200 Rugi Penurunan Nilai</td>
+                            <td class="px-3 font-mono text-onyx">{{ config('accounting.accounts.impairment_loss') }} Rugi Penurunan Nilai</td>
                             <td class="px-3 text-right font-mono tabular-nums" x-text="formatRupiah(estimatedLoss)"></td>
                             <td class="px-3 text-right font-mono tabular-nums text-slate">0</td>
                         </tr>
                         <tr class="h-9">
-                            <td class="px-3 font-mono text-onyx">1-2195 Akum. Penurunan Nilai</td>
+                            <td class="px-3 font-mono text-onyx">{{ config('accounting.accounts.accumulated_impairment') }} Akum. Penurunan Nilai</td>
                             <td class="px-3 text-right font-mono tabular-nums text-slate">0</td>
                             <td class="px-3 text-right font-mono tabular-nums" x-text="formatRupiah(estimatedLoss)"></td>
                         </tr>

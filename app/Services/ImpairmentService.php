@@ -14,9 +14,6 @@ use RuntimeException;
 
 class ImpairmentService
 {
-    private const EXPENSE_ACCOUNT_CODE = '5-1200';
-    private const ACCUMULATED_ACCOUNT_CODE = '1-2195';
-
     public function record(array $data, int $userId): Impairment
     {
         return DB::transaction(function () use ($data, $userId) {
@@ -83,8 +80,8 @@ class ImpairmentService
                 ]);
             }
 
-            $expenseAccount = $this->account($tenantId, self::EXPENSE_ACCOUNT_CODE);
-            $accumulatedAccount = $this->account($tenantId, self::ACCUMULATED_ACCOUNT_CODE);
+            $expenseAccount = $this->account($tenantId, (string) config('accounting.accounts.impairment_loss', '7-1100'));
+            $accumulatedAccount = $this->account($tenantId, (string) config('accounting.accounts.accumulated_impairment', '1-2195'));
 
             $journal = JournalHeader::create([
                 'tenant_id'        => $tenantId,

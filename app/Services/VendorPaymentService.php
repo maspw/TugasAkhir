@@ -14,9 +14,6 @@ use RuntimeException;
 
 class VendorPaymentService
 {
-    private const DEBT_ACCOUNT = '2-1100'; // Utang Usaha
-    private const CASH_ACCOUNT = '1-1100'; // Kas / Bank
-
     public function record(array $data): VendorPayment
     {
         return DB::transaction(function () use ($data) {
@@ -68,8 +65,8 @@ class VendorPaymentService
                 ]);
             }
 
-            $debtAccount = $this->account(self::DEBT_ACCOUNT);
-            $cashAccount = $this->account(self::CASH_ACCOUNT);
+            $debtAccount = $this->account((string) config('accounting.accounts.accounts_payable', '2-1100'));
+            $cashAccount = $this->account((string) config('accounting.accounts.cash', '1-1100'));
             $paymentDate = Carbon::parse($data['payment_date']);
 
             app(PeriodLockService::class)->ensurePeriodOpen($tenantId, $paymentDate);

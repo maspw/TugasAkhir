@@ -53,7 +53,7 @@ class ImpairmentFlowTest extends TestCase
             ['1-2190', 'Akumulasi Penyusutan Aset Tetap', 'Kontra-Aset', 'kredit'],
             ['1-2195', 'Akumulasi Penurunan Nilai Aset Tetap', 'Kontra-Aset', 'kredit'],
             ['5-1100', 'Beban Penyusutan Aset Tetap', 'Beban Operasional', 'debit'],
-            ['5-1200', 'Rugi Penurunan Nilai Aset Tetap', 'Beban Operasional', 'debit'],
+            ['7-1100', 'Rugi Penurunan Nilai', 'Beban Lain-Lain', 'debit'],
         ];
 
         foreach ($coas as [$code, $name, $type, $normal]) {

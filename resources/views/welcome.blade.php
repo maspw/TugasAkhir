@@ -170,7 +170,7 @@
                             </div>
 
                             <div class="text-[11px] text-slate flex items-center justify-between pt-1">
-                                <span>Auto-Jurnal: <span class="font-mono text-onyx">Dr 5-1200 / Cr 1-2195</span></span>
+                                <span>Auto-Jurnal: <span class="font-mono text-onyx">Dr 7-1100 / Cr 1-2195</span></span>
                                 <span class="font-mono text-signal-green font-medium">BALANCED</span>
                             </div>
                         </div>

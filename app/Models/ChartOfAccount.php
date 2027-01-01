@@ -19,6 +19,11 @@ class ChartOfAccount extends Model
         'account_name',
         'account_type',
         'normal_balance',
+        'is_system_locked',
+    ];
+
+    protected $casts = [
+        'is_system_locked' => 'boolean',
     ];
 
     // ─── Relasi ───────────────────────────────────────────────
@@ -31,5 +36,10 @@ class ChartOfAccount extends Model
     public function journalDetails(): HasMany
     {
         return $this->hasMany(JournalDetail::class, 'account_id', 'account_id');
+    }
+
+    public function journalEntries(): HasMany
+    {
+        return $this->hasMany(JournalEntry::class, 'account_id', 'account_id');
     }
 }

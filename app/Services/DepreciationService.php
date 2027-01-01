@@ -16,9 +16,6 @@ use RuntimeException;
 
 class DepreciationService
 {
-    private const EXPENSE_ACCOUNT_CODE = '5-1100';     // Beban Penyusutan Aset Tetap (Debit)
-    private const ACCUMULATED_ACCOUNT_CODE = '1-2190'; // Akumulasi Penyusutan Aset Tetap (Kredit)
-
     /**
      * Batas periode penyusutan paling awal yang dapat diproses:
      * - Bila sudah ada riwayat posting penyusutan: 1 bulan setelah periode penyusutan terakhir yang sudah diposting / terkunci.
@@ -149,18 +146,21 @@ class DepreciationService
                     throw new RuntimeException('Total beban penyusutan harus lebih besar dari Rp 0.');
                 }
 
+                $expenseCode = (string) config('accounting.accounts.depreciation_expense', '5-1100');
+                $accumulatedCode = (string) config('accounting.accounts.accumulated_depreciation', '1-2190');
+
                 $expenseAccount = ChartOfAccount::withoutGlobalScopes()
                     ->where('tenant_id', $tenantId)
-                    ->where('account_code', self::EXPENSE_ACCOUNT_CODE)
+                    ->where('account_code', $expenseCode)
                     ->first();
 
                 $accumulatedAccount = ChartOfAccount::withoutGlobalScopes()
                     ->where('tenant_id', $tenantId)
-                    ->where('account_code', self::ACCUMULATED_ACCOUNT_CODE)
+                    ->where('account_code', $accumulatedCode)
                     ->first();
 
                 if (! $expenseAccount || ! $accumulatedAccount) {
-                    throw new RuntimeException('Akun COA Penyusutan (5-1100 / 1-2190) belum tersedia untuk tenant ini.');
+                    throw new RuntimeException("Akun COA Penyusutan ({$expenseCode} / {$accumulatedCode}) belum tersedia untuk tenant ini.");
                 }
 
                 $tenant = Tenant::find($tenantId);
