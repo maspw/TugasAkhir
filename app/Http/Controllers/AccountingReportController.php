@@ -26,6 +26,7 @@ class AccountingReportController extends Controller
             ->when($endDate, fn ($q) => $q->whereDate('transaction_date', '<=', $endDate))
             ->when($type !== 'all' && $type !== '', function ($q) use ($type) {
                 match ($type) {
+                    'OPN' => $q->where(fn ($sub) => $sub->where('source_type', 'opening_balance')->orWhere('no_ref', 'like', 'OPN-%')),
                     'ACQ' => $q->where(fn ($sub) => $sub->where('source_type', 'acquisition')->orWhere('no_ref', 'like', 'ACQ-%')->orWhere('no_ref', 'like', 'JRN-ACQ-%')),
                     'CNV' => $q->where(fn ($sub) => $sub->where('source_type', 'conversion')->orWhere('no_ref', 'like', 'CNV-%')),
                     'PAY' => $q->where('no_ref', 'like', 'PAY-%'),
