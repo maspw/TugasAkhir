@@ -65,12 +65,15 @@ class LegacyAssetImportController extends Controller
             return back()->withErrors(['file' => 'Impor gagal: ' . $e->getMessage()]);
         }
 
+        $journalRef = $result['journal']?->no_ref;
+
         return redirect()
             ->route('assets.import.index')
             ->with('success', sprintf(
-                'Berhasil mengimpor %d aset lama senilai Rp %s. Tidak ada jurnal ACQ yang dibuat.',
+                'Berhasil mengimpor %d aset lama senilai Rp %s%s. Tidak ada jurnal ACQ yang dibuat.',
                 $result['count'],
-                number_format($result['total_cost_cents'] / 100, 2, ',', '.')
+                number_format($result['total_cost_cents'] / 100, 2, ',', '.'),
+                $journalRef ? " (Jurnal Saldo Awal: {$journalRef})" : ''
             ));
     }
 

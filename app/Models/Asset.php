@@ -28,6 +28,7 @@ class Asset extends Model
         'accumulated_depreciation',
         'accumulated_impairment',
         'residual_value',
+        'initial_elapsed_months',
         'depreciation_method',
         'status',
     ];
@@ -41,6 +42,7 @@ class Asset extends Model
         'accumulated_impairment' => 'decimal:2',
         'residual_value'        => 'decimal:2',
         'useful_life_months'    => 'integer',
+        'initial_elapsed_months' => 'integer',
         'useful_life_locked'    => 'boolean',
     ];
 

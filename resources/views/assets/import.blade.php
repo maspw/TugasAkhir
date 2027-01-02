@@ -18,7 +18,7 @@
             <p class="mt-1 max-w-3xl text-[13px] text-slate">
                 Masukkan aset yang sudah berjalan sebelum sistem dipakai. Aset dibuat dengan
                 <span class="font-mono text-[12px]">acquisition_item_id = null</span> dan
-                <strong>tanpa jurnal ACQ</strong>, sehingga saldo awal migrasi tidak menggelembungkan kas atau pendapatan berjalan.
+                <strong>tanpa jurnal ACQ</strong>, melainkan dibukukan melalui Jurnal Saldo Awal (<span class="font-mono text-[12px]">OPN</span>) terhadap Ekuitas Migrasi.
             </p>
         </div>
 
@@ -204,7 +204,7 @@
                     </li>
                     <li class="flex gap-2">
                         <span class="text-brand font-semibold">5.</span>
-                        <span>Kolom opsional: <span class="font-mono text-[12px]">residual_value</span>, <span class="font-mono text-[12px]">useful_life_months</span>, <span class="font-mono text-[12px]">depreciation_method</span>, <span class="font-mono text-[12px]">status</span>.</span>
+                        <span>Kolom opsional: <span class="font-mono text-[12px]">residual_value</span>, <span class="font-mono text-[12px]">useful_life_months</span>, <span class="font-mono text-[12px]">depreciation_method</span>, <span class="font-mono text-[12px]">status</span>, <span class="font-mono text-[12px]">initial_elapsed_months</span>.</span>
                     </li>
                 </ul>
             </div>
