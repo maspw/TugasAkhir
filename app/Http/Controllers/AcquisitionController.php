@@ -7,6 +7,7 @@ use App\Models\Acquisition;
 use App\Models\AssetCategory;
 use App\Models\ChartOfAccount;
 use App\Services\AcquisitionService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Throwable;
@@ -111,6 +112,10 @@ class AcquisitionController extends Controller
             return redirect()
                 ->route('acquisitions.show', $acquisition->acquisition_id)
                 ->with('success', 'Dokumen perolehan berhasil dicatat dan jurnal ACQ telah diposting secara otomatis.');
+        } catch (DomainException $e) {
+            return back()
+                ->withInput()
+                ->withErrors(['acquisition_date' => $e->getMessage()]);
         } catch (Throwable $e) {
             return back()
                 ->withInput()

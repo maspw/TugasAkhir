@@ -27,6 +27,7 @@ class ConvertAcquisitionItemRequest extends FormRequest
             'conversion_date' => [
                 $isFixedAsset ? 'required' : 'nullable',
                 'date',
+                'before_or_equal:today',
             ],
             'condition' => [
                 'required',
@@ -90,6 +91,7 @@ class ConvertAcquisitionItemRequest extends FormRequest
             'quantity.min'                       => 'Jumlah unit yang dikonversi minimal 1.',
             'conversion_date.required'           => 'Tanggal konversi aset wajib diisi.',
             'conversion_date.date'               => 'Format tanggal konversi tidak valid.',
+            'conversion_date.before_or_equal'    => 'Tanggal konversi tidak boleh melebihi tanggal hari ini.',
             'condition.required'                 => 'Kondisi aset wajib dipilih.',
             'condition.in'                       => 'Kondisi aset harus baru atau bekas.',
             'useful_life_months.prohibited_unless' => 'Override umur ekonomis hanya diizinkan untuk kondisi bekas.',

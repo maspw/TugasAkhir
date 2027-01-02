@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Acquisition;
 use App\Models\ChartOfAccount;
-use App\Models\JournalDetail;
+use App\Models\JournalEntry;
 use App\Models\JournalHeader;
 use App\Models\VendorPayment;
 use Carbon\Carbon;
@@ -14,6 +14,11 @@ use RuntimeException;
 
 class VendorPaymentService
 {
+    public function __construct(
+        private readonly DocumentNumberService $documentNumberService,
+        private readonly PeriodLockService $periodLockService
+    ) {}
+
     public function record(array $data): VendorPayment
     {
         return DB::transaction(function () use ($data) {
@@ -50,6 +55,18 @@ class VendorPaymentService
                 ]);
             }
 
+            $paymentDate = Carbon::parse($data['payment_date'])->startOfDay();
+            $acquisitionDate = $acquisition->acquisition_date->copy()->startOfDay();
+
+            if ($paymentDate->lt($acquisitionDate)) {
+                throw ValidationException::withMessages([
+                    'payment_date' => 'Tanggal pembayaran tidak boleh lebih awal dari tanggal perolehan faktur (' . $acquisitionDate->format('d/m/Y') . ').',
+                ]);
+            }
+
+            $this->periodLockService->ensureNotFutureDate($paymentDate, 'Tanggal pembayaran');
+            $this->periodLockService->ensurePeriodNotBeforeLocked((int) $tenantId, $paymentDate);
+
             $totalCents = (int) round((float) $acquisition->total_amount * 100);
             $paidCents = (int) round((float) VendorPayment::query()
                 ->where('tenant_id', $tenantId)
@@ -67,13 +84,10 @@ class VendorPaymentService
 
             $debtAccount = $this->account((string) config('accounting.accounts.accounts_payable', '2-1100'));
             $cashAccount = $this->account((string) config('accounting.accounts.cash', '1-1100'));
-            $paymentDate = Carbon::parse($data['payment_date']);
-
-            app(PeriodLockService::class)->ensurePeriodOpen($tenantId, $paymentDate);
 
             $journal = JournalHeader::create([
                 'tenant_id'        => $tenantId,
-                'no_ref'           => $this->generateJournalRef($paymentDate),
+                'no_ref'           => $this->documentNumberService->nextJournalRef('PAY', $paymentDate),
                 'transaction_date' => $paymentDate->toDateString(),
                 'description'      => sprintf(
                     'Pembayaran %s (Faktur %s) kepada %s',
@@ -86,14 +100,14 @@ class VendorPaymentService
                 'acquisition_id'   => $acquisition->acquisition_id,
             ]);
 
-            JournalDetail::create([
+            JournalEntry::create([
                 'journal_id' => $journal->journal_id,
                 'account_id' => $debtAccount->account_id,
                 'debit'      => $amountCents / 100,
                 'kredit'     => 0.00,
             ]);
 
-            JournalDetail::create([
+            JournalEntry::create([
                 'journal_id' => $journal->journal_id,
                 'account_id' => $cashAccount->account_id,
                 'debit'      => 0.00,
@@ -128,21 +142,5 @@ class VendorPaymentService
         }
 
         return $account;
-    }
-
-    private function generateJournalRef(Carbon $date): string
-    {
-        $prefix = 'PAY-' . $date->format('Ym') . '-';
-
-        $lastRef = JournalHeader::withoutGlobalScopes()
-            ->where('no_ref', 'like', "{$prefix}%")
-            ->orderByDesc('no_ref')
-            ->value('no_ref');
-
-        $nextNumber = $lastRef
-            ? ((int) substr($lastRef, -4)) + 1
-            : 1;
-
-        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
     }
 }

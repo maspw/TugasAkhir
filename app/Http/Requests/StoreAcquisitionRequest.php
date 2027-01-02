@@ -27,7 +27,7 @@ class StoreAcquisitionRequest extends FormRequest
             'source_type' => ['required', Rule::in(Acquisition::SOURCES)],
             'invoice_no'  => ['nullable', 'string', 'max:100'],
             'vendor_name' => ['required', 'string', 'max:255'],
-            'acquisition_date' => ['required', 'date'],
+            'acquisition_date' => ['required', 'date', 'before_or_equal:today'],
 
             'valuation_basis' => [
                 'nullable',
@@ -92,6 +92,8 @@ class StoreAcquisitionRequest extends FormRequest
             'source_type.in'       => 'Sumber perolehan tidak valid.',
             'vendor_name.required' => 'Nama vendor / pemberi hibah wajib diisi.',
             'acquisition_date.required' => 'Tanggal perolehan wajib diisi.',
+            'acquisition_date.date' => 'Format tanggal perolehan tidak valid.',
+            'acquisition_date.before_or_equal' => 'Tanggal perolehan tidak boleh melebihi tanggal hari ini.',
             'valuation_basis.required' => 'Dasar penilaian wajib diisi untuk hibah/sumbangan.',
             'valuation_basis.in'       => 'Dasar penilaian harus appraisal atau market_price.',
             'valuation_reference.required' => 'Referensi penilaian wajib diisi untuk hibah/sumbangan.',

@@ -7,6 +7,7 @@ use App\Models\Acquisition;
 use App\Models\ChartOfAccount;
 use App\Models\VendorPayment;
 use App\Services\VendorPaymentService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -117,6 +118,10 @@ class VendorPaymentController extends Controller
                 ->with('success', 'Pembayaran pemasok berhasil dicatat dan jurnal PAY telah diposting.');
         } catch (ValidationException $e) {
             return back()->withInput()->withErrors($e->errors());
+        } catch (DomainException $e) {
+            return back()
+                ->withInput()
+                ->withErrors(['payment_date' => $e->getMessage()]);
         } catch (Throwable $e) {
             return back()
                 ->withInput()

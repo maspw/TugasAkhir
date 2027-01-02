@@ -22,6 +22,11 @@ class AcquisitionService
         Acquisition::SOURCE_GIFT   => Acquisition::PAYMENT_NOT_APPLICABLE,
     ];
 
+    public function __construct(
+        private readonly DocumentNumberService $documentNumberService,
+        private readonly PeriodLockService $periodLockService
+    ) {}
+
     /**
      * Simpan satu dokumen perolehan (header + detail) beserta jurnal Tahap 1 (ACQ).
      * Aset tetap didebit ke akun perantara 1-2105 (Aset Tetap Belum Dikonversi).
@@ -38,6 +43,18 @@ class AcquisitionService
             $sourceType = (string) ($data['source_type'] ?? '');
             $this->assertHeaderPayload($sourceType, $data);
 
+            $acquisitionDate = (string) $data['acquisition_date'];
+            $this->periodLockService->ensureNotFutureDate($acquisitionDate, 'Tanggal akuisisi');
+
+            $latestLocked = $this->periodLockService->getLatestLockedDepreciationPeriod((int) $tenantId);
+            $this->periodLockService->ensurePeriodNotBeforeLocked(
+                (int) $tenantId,
+                $acquisitionDate,
+                $latestLocked
+                    ? "Tanggal akuisisi tidak boleh mundur ke periode sebelum periode penyusutan terakhir yang terkunci ({$latestLocked}). Gunakan modul Impor Aset Lama (Saldo Awal) untuk aset perolehan periode sebelumnya."
+                    : null
+            );
+
             $resolvedItems = $this->resolveItems((int) $tenantId, $data['items'] ?? []);
 
             if ($resolvedItems->isEmpty()) {
@@ -47,15 +64,15 @@ class AcquisitionService
             $totalCents = (int) $resolvedItems->sum('amount_cents');
             $total = round($totalCents / 100, 2);
 
-            $acquisitionCode = $this->generateAcquisitionCode((int) $tenantId, $data['acquisition_date']);
+            $acquisitionCode = $this->documentNumberService->nextAcquisitionCode((int) $tenantId, $acquisitionDate);
             $invoiceNo = trim((string) ($data['invoice_no'] ?? ''))
-                ?: $this->generateInvoiceNumber((int) $tenantId, $data['acquisition_date']);
+                ?: $this->documentNumberService->nextInvoiceNumber((int) $tenantId, $acquisitionDate);
 
             // 1. Jurnal header Tahap 1 (ACQ)
             $journal = JournalHeader::create([
                 'tenant_id'        => $tenantId,
-                'no_ref'           => $this->generateJournalRef($acquisitionCode, $data['acquisition_date']),
-                'transaction_date' => $data['acquisition_date'],
+                'no_ref'           => $this->documentNumberService->nextJournalRef('ACQ', $acquisitionDate, $acquisitionCode),
+                'transaction_date' => $acquisitionDate,
                 'description'      => sprintf(
                     'Perolehan %s — %d item dari %s (Faktur %s)',
                     $acquisitionCode,
@@ -315,35 +332,6 @@ class AcquisitionService
     }
 
     /**
-     * Generate kode identitas internal akuisisi unik per tenant dengan format ACQ-YYYYMM-XXXX.
-     */
-    public function generateAcquisitionCode(int $tenantId, string $acquisitionDate): string
-    {
-        $ym = Carbon::parse($acquisitionDate)->format('Ym');
-        $prefix = "ACQ-{$ym}-";
-
-        $lastCode = Acquisition::withoutGlobalScopes()
-            ->where('tenant_id', $tenantId)
-            ->where('acquisition_code', 'like', "{$prefix}%")
-            ->lockForUpdate()
-            ->orderByDesc('acquisition_code')
-            ->value('acquisition_code');
-
-        $seq = $lastCode ? ((int) substr($lastCode, -4)) + 1 : 1;
-
-        do {
-            $code = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
-            $exists = Acquisition::withoutGlobalScopes()
-                ->where('tenant_id', $tenantId)
-                ->where('acquisition_code', $code)
-                ->exists();
-            $seq++;
-        } while ($exists);
-
-        return $code;
-    }
-
-    /**
      * Generate kode aset otomatis per tenant dengan format AST-{PREFIX}-{YYYY}-{XXXX}.
      */
     public function generateAssetCode(int $tenantId, AssetCategory $category, string $acquisitionDate): string
@@ -370,54 +358,5 @@ class AcquisitionService
         } while ($taken);
 
         return $code;
-    }
-
-    /**
-     * Generate nomor faktur/invoice otomatis per tenant dengan format INV-{YYYYMM}-{XXXX}.
-     */
-    public function generateInvoiceNumber(int $tenantId, string $acquisitionDate): string
-    {
-        $ym = Carbon::parse($acquisitionDate)->format('Ym');
-        $prefix = "INV-{$ym}-";
-
-        $sequence = Acquisition::where('tenant_id', $tenantId)
-            ->where('invoice_no', 'like', "{$prefix}%")
-            ->lockForUpdate()
-            ->count() + 1;
-
-        return $prefix . str_pad((string) $sequence, 4, '0', STR_PAD_LEFT);
-    }
-
-    /**
-     * Generate nomor referensi jurnal unik format ACQ-YYYYMM-XXXX.
-     * Menggunakan kandidat $preferredCode bila belum dipakai pada journal_headers.no_ref.
-     */
-    private function generateJournalRef(string $preferredCode, string $acquisitionDate): string
-    {
-        $taken = JournalHeader::withoutGlobalScopes()
-            ->where('no_ref', $preferredCode)
-            ->exists();
-
-        if (! $taken) {
-            return $preferredCode;
-        }
-
-        $ym = Carbon::parse($acquisitionDate)->format('Ym');
-        $prefix = "ACQ-{$ym}-";
-
-        $lastRef = JournalHeader::withoutGlobalScopes()
-            ->where('no_ref', 'like', "{$prefix}%")
-            ->orderByDesc('no_ref')
-            ->value('no_ref');
-
-        $nextNumber = $lastRef ? ((int) substr($lastRef, -4)) + 1 : 1;
-
-        do {
-            $candidate = $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
-            $exists = JournalHeader::withoutGlobalScopes()->where('no_ref', $candidate)->exists();
-            $nextNumber++;
-        } while ($exists);
-
-        return $candidate;
     }
 }

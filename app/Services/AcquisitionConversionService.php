@@ -19,7 +19,9 @@ class AcquisitionConversionService
     public const CONDITION_USED = 'used';
 
     public function __construct(
-        private readonly AcquisitionService $acquisitionService
+        private readonly AcquisitionService $acquisitionService,
+        private readonly DocumentNumberService $documentNumberService,
+        private readonly PeriodLockService $periodLockService
     ) {}
 
     /**
@@ -91,14 +93,18 @@ class AcquisitionConversionService
         $acquisitionDateObj = $acquisition->acquisition_date->copy()->startOfDay();
         $acquisitionDate = $acquisitionDateObj->toDateString();
 
-        $rawConversionDate = $data['conversion_date'] ?? max(now()->toDateString(), $acquisitionDate);
+        $rawConversionDate = $data['conversion_date'] ?? min(now()->toDateString(), max(now()->toDateString(), $acquisitionDate));
         $conversionDateObj = Carbon::parse($rawConversionDate)->startOfDay();
+
+        $this->periodLockService->ensureNotFutureDate($conversionDateObj, 'Tanggal konversi');
 
         if ($conversionDateObj->lt($acquisitionDateObj)) {
             throw ValidationException::withMessages([
                 'conversion_date' => 'Tanggal konversi tidak boleh lebih awal dari tanggal akuisisi (' . $acquisitionDateObj->format('d/m/Y') . ').',
             ]);
         }
+
+        $this->periodLockService->ensureConversionDateOpen($tenantId, $conversionDateObj);
 
         $conversionDate = $conversionDateObj->toDateString();
 
@@ -204,7 +210,7 @@ class AcquisitionConversionService
 
         $journal = JournalHeader::create([
             'tenant_id'        => $tenantId,
-            'no_ref'           => $this->generateConversionJournalRef($conversionDateObj),
+            'no_ref'           => $this->documentNumberService->nextJournalRef('CNV', $conversionDateObj),
             'transaction_date' => $conversionDate,
             'description'      => sprintf(
                 'Konversi %d unit %s dari %s ke register aset tetap',
@@ -253,25 +259,5 @@ class AcquisitionConversionService
             'consumable' => $consumable,
             'journal'    => null,
         ];
-    }
-
-    private function generateConversionJournalRef(Carbon $conversionDate): string
-    {
-        $prefix = 'CNV-' . $conversionDate->format('Ym') . '-';
-
-        $lastRef = JournalHeader::withoutGlobalScopes()
-            ->where('no_ref', 'like', "{$prefix}%")
-            ->orderByDesc('no_ref')
-            ->value('no_ref');
-
-        $nextNumber = $lastRef ? ((int) substr($lastRef, -4)) + 1 : 1;
-
-        do {
-            $candidate = $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
-            $exists = JournalHeader::withoutGlobalScopes()->where('no_ref', $candidate)->exists();
-            $nextNumber++;
-        } while ($exists);
-
-        return $candidate;
     }
 }

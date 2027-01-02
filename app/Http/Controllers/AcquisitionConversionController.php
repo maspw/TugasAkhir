@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Http\Requests\ConvertAcquisitionItemRequest;
 use App\Models\AcquisitionItem;
 use App\Services\AcquisitionConversionService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 use Throwable;
@@ -78,6 +79,10 @@ class AcquisitionConversionController extends Controller
             return redirect()
                 ->route('acquisitions.show', $acquisitionItem->acquisition_id)
                 ->with('success', $message);
+        } catch (DomainException $e) {
+            return back()
+                ->withInput()
+                ->withErrors(['conversion_date' => $e->getMessage()]);
         } catch (Throwable $e) {
             if ($e instanceof \Illuminate\Validation\ValidationException) {
                 throw $e;

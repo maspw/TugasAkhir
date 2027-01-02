@@ -148,20 +148,32 @@ class AuditControlTest extends TestCase
         }
         $this->assertTrue($duplicateDepThrown, 'Posting penyusutan ganda pada periode yang sudah diposting wajib ditolak.');
 
-        // 3. Percobaan mencatat vendor_payment backdate ke 2026-12-25 tetap ditolak oleh PeriodLockService
+        // 3. Pembayaran vendor di bulan berjalan yang sama (2026-12-29) diperbolehkan,
+        //    tetapi backdate ke periode sebelum periode penyusutan terakhir yang terkunci (2026-11-25 < 2026-12) wajib ditolak
+        $sameMonthPayment = app(VendorPaymentService::class)->record([
+            'acquisition_id' => $creditAcq->acquisition_id,
+            'payment_date'   => '2026-12-29',
+            'amount'         => 2000000,
+        ]);
+        $this->assertStringStartsWith('PAY-202612-', $sameMonthPayment->journal->no_ref);
+
+        $journalCountAfterSameMonthPay = JournalHeader::withoutGlobalScopes()
+            ->where('tenant_id', $this->tenant->tenant_id)
+            ->count();
+
         $paymentThrown = false;
         try {
             app(VendorPaymentService::class)->record([
                 'acquisition_id' => $creditAcq->acquisition_id,
-                'payment_date'   => '2026-12-25',
+                'payment_date'   => '2026-11-25',
                 'amount'         => 5000000,
             ]);
         } catch (DomainException) {
             $paymentThrown = true;
         }
-        $this->assertTrue($paymentThrown, 'VendorPaymentService wajib melempar DomainException pada periode penyusutan terkunci.');
+        $this->assertTrue($paymentThrown, 'VendorPaymentService wajib menolak backdate ke bulan sebelum periode penyusutan terakhir.');
         $this->assertSame(
-            $journalCountAfterNewAcq,
+            $journalCountAfterSameMonthPay,
             JournalHeader::withoutGlobalScopes()->where('tenant_id', $this->tenant->tenant_id)->count()
         );
     }
