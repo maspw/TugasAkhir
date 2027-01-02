@@ -12,6 +12,7 @@ use App\Models\Impairment;
 use App\Models\ImpairmentReversal;
 use App\Models\JournalEntry;
 use App\Models\PostAcquisitionCost;
+use App\Services\DepreciationService;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -649,35 +650,11 @@ class ReportController extends Controller
             default => 'Garis Lurus (Straight-Line)',
         };
 
-        $bookValue = (float) $asset->book_value;
-        $residualValue = (float) $asset->residual_value;
-
         $depreciationCount = Schema::hasTable('depreciations')
             ? Depreciation::where('asset_id', $asset->asset_id)->count()
             : 0;
 
-        if ($asset->status !== 'active' || ! $isDepreciable || $months <= 0 || $bookValue <= $residualValue) {
-            $monthlyEstimate = 0.0;
-        } else {
-            if (in_array($method, ['declining_balance', 'double_declining'], true)) {
-                $rate = 2 / ($months / 12);
-                $calculated = ($bookValue * $rate) / 12;
-            } else {
-                $hasAdjustment = (Schema::hasTable('impairments') && Impairment::where('asset_id', $asset->asset_id)->exists())
-                    || (Schema::hasTable('impairment_reversals') && ImpairmentReversal::where('asset_id', $asset->asset_id)->exists())
-                    || (Schema::hasTable('post_acquisition_costs') && PostAcquisitionCost::where('asset_id', $asset->asset_id)->whereIn('cost_type', ['CAPITAL_EXPENDITURE', 'CAPEX', 'capex'])->exists());
-
-                if ($hasAdjustment) {
-                    $remainingMonths = max(1, $months - $depreciationCount);
-                    $calculated = ($bookValue - $residualValue) / $remainingMonths;
-                } else {
-                    $calculated = ((float) $asset->acquisition_cost - $residualValue) / $months;
-                }
-            }
-
-            $maxDepreciable = max(0.0, $bookValue - $residualValue);
-            $monthlyEstimate = min($calculated, $maxDepreciable);
-        }
+        $monthlyEstimate = app(DepreciationService::class)->calculateSingleAssetMonthlyEstimate($asset);
 
         $conversionDateObj = $asset->conversion_date ?? $asset->acquisition_date;
         $sourceAcquisition = $asset->acquisitionItem?->acquisition;

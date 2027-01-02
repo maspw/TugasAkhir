@@ -16,6 +16,10 @@ use RuntimeException;
 
 class DepreciationService
 {
+    public function __construct(
+        private readonly DocumentNumberService $documentNumberService
+    ) {}
+
     /**
      * Batas periode penyusutan paling awal yang dapat diproses:
      * - Bila sudah ada riwayat posting penyusutan: 1 bulan setelah periode penyusutan terakhir yang sudah diposting / terkunci.
@@ -102,6 +106,27 @@ class DepreciationService
     }
 
     /**
+     * Estimasi beban penyusutan bulan berikutnya untuk 1 aset (Single Source of Truth dengan Kartu Aset Tetap).
+     */
+    public function calculateSingleAssetMonthlyEstimate(Asset $asset): float
+    {
+        $asset->loadMissing('category');
+
+        $isDepreciable = (bool) ($asset->category?->is_depreciable ?? false);
+        $bookValue = (float) $asset->book_value;
+        $residualValue = (float) $asset->residual_value;
+        $lifeMonths = $this->resolveUsefulLifeMonths($asset);
+
+        if ($asset->status !== 'active' || ! $isDepreciable || $lifeMonths <= 0 || $bookValue <= $residualValue) {
+            return 0.0;
+        }
+
+        $item = $this->calculateAssetItem($asset);
+
+        return (float) $item['depreciation_amount'];
+    }
+
+    /**
      * Eksekusi & posting jurnal penyusutan batch untuk satu periode secara atomik.
      * Murni membaca tabel assets tanpa memblokir item akuisisi yang masih di gudang (belum dikonversi).
      */
@@ -168,8 +193,8 @@ class DepreciationService
                 $runDay = max(1, min((int) ($tenant?->depreciation_run_day ?? 28), $periodStart->daysInMonth));
                 $transactionDate = $periodStart->copy()->day($runDay)->toDateString();
 
-                // 1. Generate 1 nomor referensi jurnal batch (JRN-DEP-YYYYMM-XXXX)
-                $noRef = $this->generateJournalRef($period);
+                // 1. Generate 1 nomor referensi jurnal batch (JRN-DEP-YYYYMM-XXXX) concurrency-safe
+                $noRef = $this->documentNumberService->nextJournalRef('JRN-DEP', $periodStart);
 
                 $journalHeader = JournalHeader::withoutGlobalScopes()->create([
                     'tenant_id'           => $tenantId,
@@ -240,74 +265,79 @@ class DepreciationService
 
     /**
      * Hitung rincian penyusutan Multi-Metode (Garis Lurus Prospektif & Saldo Menurun Ganda)
-     * dengan Floor Guard Nilai Residu.
+     * dengan integrasi initial_elapsed_months, Final-Month Sweep DDB, dan Floor Guard Nilai Residu.
      */
     private function calculateItems(Collection $assets): Collection
     {
-        return $assets->map(function (Asset $asset) {
-            $lifeMonths = $asset->useful_life_months
-                ? max(1, (int) $asset->useful_life_months)
-                : max(1, (int) ($asset->category?->useful_life_years ?? 1) * 12);
-
-            $usefulLifeYears = $lifeMonths / 12;
-            $acquisitionCost = (float) $asset->acquisition_cost;
-            $bookValue = (float) $asset->book_value;
-            $residualValue = (float) $asset->residual_value;
-
-            $method = $asset->depreciation_method ?? $asset->category?->depreciation_method ?? 'straight_line';
-            $elapsedMonths = $asset->depreciations->count();
-            $remainingMonths = max(1, $lifeMonths - $elapsedMonths);
-
-            $decliningRatePercent = null;
-
-            if (in_array($method, ['declining_balance', 'double_declining'], true)) {
-                $rate = 2 / $usefulLifeYears;
-                $decliningRatePercent = round($rate * 100, 2);
-
-                $monthly = ($bookValue * $rate) / 12;
-            } else {
-                $monthly = ($bookValue - $residualValue) / $remainingMonths;
-            }
-
-            $maxDepreciable = max(0, $bookValue - $residualValue);
-            $depreciationAmount = round(min($monthly, $maxDepreciable), 2);
-            $newBookValue = round($bookValue - $depreciationAmount, 2);
-            $willFullyDepreciate = $newBookValue <= $residualValue;
-
-            $accumulatedImpairment = (float) ($asset->accumulated_impairment ?? 0);
-            $previousAccumulatedDep = max(
-                (float) ($asset->accumulated_depreciation ?? 0),
-                max(0.0, $acquisitionCost - $bookValue - $accumulatedImpairment)
-            );
-            $accumulatedDepreciation = round($previousAccumulatedDep + $depreciationAmount, 2);
-
-            return [
-                'asset'                    => $asset,
-                'depreciation_method'      => $method,
-                'declining_rate_percent'   => $decliningRatePercent,
-                'acquisition_cost'         => $acquisitionCost,
-                'previous_book_value'      => $bookValue,
-                'residual_value'           => $residualValue,
-                'depreciation_amount'      => $depreciationAmount,
-                'new_book_value'           => $newBookValue,
-                'accumulated_depreciation' => $accumulatedDepreciation,
-                'will_fully_depreciate'    => $willFullyDepreciate,
-            ];
-        });
+        return $assets->map(fn (Asset $asset) => $this->calculateAssetItem($asset));
     }
 
-    private function generateJournalRef(string $period): string
+    private function calculateAssetItem(Asset $asset): array
     {
-        $ym = str_replace('-', '', $period);
-        $prefix = "JRN-DEP-{$ym}-";
+        $lifeMonths = max(1, $this->resolveUsefulLifeMonths($asset));
+        $usefulLifeYears = $lifeMonths / 12;
+        $acquisitionCost = (float) $asset->acquisition_cost;
+        $bookValue = (float) $asset->book_value;
+        $residualValue = (float) $asset->residual_value;
 
-        $lastRef = JournalHeader::withoutGlobalScopes()
-            ->where('no_ref', 'like', "{$prefix}%")
-            ->orderByDesc('no_ref')
-            ->value('no_ref');
+        $method = $asset->depreciation_method ?? $asset->category?->depreciation_method ?? 'straight_line';
 
-        $nextNumber = $lastRef ? ((int) substr($lastRef, -4)) + 1 : 1;
+        $postedCount = $asset->relationLoaded('depreciations')
+            ? $asset->depreciations->count()
+            : $asset->depreciations()->withoutGlobalScopes()->count();
 
-        return $prefix . str_pad((string) $nextNumber, 4, '0', STR_PAD_LEFT);
+        $elapsedMonths = max(0, (int) ($asset->initial_elapsed_months ?? 0)) + $postedCount;
+        $remainingMonths = max(1, $lifeMonths - $elapsedMonths);
+
+        $decliningRatePercent = null;
+
+        if (in_array($method, ['declining_balance', 'double_declining'], true)) {
+            $rate = 2 / $usefulLifeYears;
+            $decliningRatePercent = round($rate * 100, 2);
+
+            if ($remainingMonths <= 1) {
+                $monthly = max(0.0, $bookValue - $residualValue);
+            } else {
+                $monthly = ($bookValue * $rate) / 12;
+            }
+        } else {
+            $monthly = ($bookValue - $residualValue) / $remainingMonths;
+        }
+
+        $maxDepreciable = max(0.0, $bookValue - $residualValue);
+        $depreciationAmount = round(min($monthly, $maxDepreciable), 2);
+        $newBookValue = round($bookValue - $depreciationAmount, 2);
+        $willFullyDepreciate = $newBookValue <= $residualValue;
+
+        $accumulatedImpairment = (float) ($asset->accumulated_impairment ?? 0);
+        $previousAccumulatedDep = max(
+            (float) ($asset->accumulated_depreciation ?? 0),
+            max(0.0, $acquisitionCost - $bookValue - $accumulatedImpairment)
+        );
+        $accumulatedDepreciation = round($previousAccumulatedDep + $depreciationAmount, 2);
+
+        return [
+            'asset'                    => $asset,
+            'depreciation_method'      => $method,
+            'declining_rate_percent'   => $decliningRatePercent,
+            'acquisition_cost'         => $acquisitionCost,
+            'previous_book_value'      => $bookValue,
+            'residual_value'           => $residualValue,
+            'depreciation_amount'      => $depreciationAmount,
+            'new_book_value'           => $newBookValue,
+            'accumulated_depreciation' => $accumulatedDepreciation,
+            'will_fully_depreciate'    => $willFullyDepreciate,
+        ];
+    }
+
+    private function resolveUsefulLifeMonths(Asset $asset): int
+    {
+        if ($asset->useful_life_months) {
+            return max(1, (int) $asset->useful_life_months);
+        }
+
+        $years = (int) ($asset->category?->useful_life_years ?? 0);
+
+        return $years > 0 ? $years * 12 : 0;
     }
 }

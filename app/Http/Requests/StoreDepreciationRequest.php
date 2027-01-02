@@ -3,7 +3,9 @@
 namespace App\Http\Requests;
 
 use App\Services\DepreciationService;
+use App\Services\PeriodLockService;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\ValidationException;
 
 class StoreDepreciationRequest extends FormRequest
 {
@@ -30,13 +32,15 @@ class StoreDepreciationRequest extends FormRequest
                 $tenantId = (int) $this->user()?->tenant_id;
                 $period = (string) $this->input('period');
                 $minPeriod = app(DepreciationService::class)->minimumPeriod($tenantId);
-                $alreadyPosted = app(\App\Services\PeriodLockService::class)->isDepreciationPeriodPosted($tenantId, $period);
 
-                if ($alreadyPosted || $period < $minPeriod) {
-                    $validator->errors()->add(
-                        'period',
-                        'Periode penyusutan ini sudah diposting / terkunci atau tidak boleh mundur dari periode penyusutan sebelumnya.'
-                    );
+                try {
+                    app(PeriodLockService::class)->ensureDepreciationPeriodAvailable($tenantId, $period, $minPeriod);
+                } catch (ValidationException $e) {
+                    foreach ($e->errors() as $field => $messages) {
+                        foreach ($messages as $message) {
+                            $validator->errors()->add($field, $message);
+                        }
+                    }
                 }
             },
         ];

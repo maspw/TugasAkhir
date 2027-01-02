@@ -41,15 +41,34 @@ class PeriodLockService
     }
 
     /**
-     * Pastikan periode penyusutan belum pernah diposting ganda dan tidak mundur dari periode penyusutan sebelumnya.
+     * Pastikan periode penyusutan tidak berada di masa depan, belum pernah diposting ganda,
+     * dan berjalan berurutan (strict sequential) setelah riwayat penyusutan pertama terbentuk.
      *
      * @throws ValidationException
      */
     public function ensureDepreciationPeriodAvailable(int $tenantId, string $period, string $minPeriod): void
     {
+        $currentPeriod = now()->format('Y-m');
+
+        if ($period > $currentPeriod) {
+            throw ValidationException::withMessages([
+                'period' => "Periode penyusutan {$period} berada di masa depan dan belum dapat diposting.",
+            ]);
+        }
+
+        if ($this->getLatestLockedDepreciationPeriod($tenantId) !== null) {
+            if ($period !== $minPeriod) {
+                throw ValidationException::withMessages([
+                    'period' => "Periode penyusutan harus berurutan. Periode berikutnya yang wajib diposting adalah {$minPeriod}.",
+                ]);
+            }
+
+            return;
+        }
+
         if ($this->isDepreciationPeriodPosted($tenantId, $period) || $period < $minPeriod) {
             throw ValidationException::withMessages([
-                'period' => "Periode penyusutan {$period} sudah diposting / terkunci atau tidak boleh mundur dari periode penyusutan sebelumnya.",
+                'period' => "Periode penyusutan {$period} sudah diposting / terkunci atau tidak boleh mundur dari periode awal aset ({$minPeriod}).",
             ]);
         }
     }
